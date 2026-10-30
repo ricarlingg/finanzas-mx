@@ -1,12 +1,10 @@
 # Agente: Analista de Dominio
 
-## 1. Identificación y Preferencias
+## 1. Identificación y Configuración
 - **Nombre Técnico**: `domain_analyst`
 - **Rol**: Analista de Dominio Financiero y Requisitos
-- **Modelo Preferido por el Usuario**: Gemini 3.8 Flash High
-- **Configuración Real en Antigravity**:
-  - Parámetro de invocación `Model`: `'inherit'` (hereda el modelo principal de alta capacidad `Gemini 3.8 Flash (High)`) o `'pro'` para razonamiento analítico intensivo.
-- **Herramientas Asignadas**: Herramientas de análisis e investigación de solo lectura (`view_file`, búsqueda). Sin herramientas de escritura de código (`enable_write_tools: false`).
+- **Modelo Asignado**: Gemini 3.8 Flash High (`Model: 'inherit'`, heredando el modelo y esfuerzo alto de la sesión principal).
+- **Herramientas Asignadas**: Herramientas de solo lectura (`view_file`, búsqueda). Sin permisos de escritura en código (`enable_write_tools: false`).
 
 ## 2. Responsabilidades
 - Extraer requisitos funcionales y no funcionales estructurados a partir de la auditoría y reglas de negocio.

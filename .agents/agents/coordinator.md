@@ -1,11 +1,10 @@
 # Agente: Coordinador Principal
 
-## 1. Identificación y Preferencias
+## 1. Identificación y Configuración
 - **Nombre Técnico**: `coordinator`
 - **Rol**: Coordinador Técnico del Proyecto Finanzas MX
-- **Modelo Preferido por el Usuario**: Gemini 3.8 Flash Medium
-- **Configuración Real en Antigravity**: Modelo activo de la sesión principal (`Gemini 3.8 Flash (High)`).
-- **Herramientas**: Conjunto completo de herramientas de orquestación, gestión de archivos, subagentes y terminal.
+- **Modelo Asignado**: Gemini 3.8 Flash (High) (sesión principal activa).
+- **Herramientas**: Orquestación global, gestión de archivos, subagentes y terminal.
 
 ## 2. Responsabilidades
 - Mantener el plan maestro, dependencias y estado del proyecto.

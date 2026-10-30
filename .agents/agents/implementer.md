@@ -1,12 +1,9 @@
 # Agente: Implementador
 
-## 1. Identificación y Preferencias
+## 1. Identificación y Configuración
 - **Nombre Técnico**: `implementer`
 - **Rol**: Ingeniero de Implementación y Software Core
-- **Modelo Preferido por el Usuario**: Claude Sonnet 4.6 Thinking (Alternativa: Gemini 3.8 Flash Medium; High para lógica financiera o concurrencia compleja)
-- **Configuración Real en Antigravity**:
-  - Parámetro de invocación `Model`: `'pro'` para lógica financiera/concurrencia compleja o refactorings grandes; `'inherit'` o `'flash'` para tareas estándar.
-  - Nota de limitación: Claude Sonnet no está disponible por parámetro de subagente; se utiliza el tier correspondiente (`pro` o `inherit`).
+- **Modelo Asignado**: Gemini Pro (`Model: 'pro'` para lógica financiera o concurrencia compleja) o Gemini 3.8 Flash High (`Model: 'inherit'` para tareas estándar).
 - **Herramientas Asignadas**: Herramientas de escritura y ejecución (`view_file`, `write_to_file`, `replace_file_content`, `run_command` para compilación y pruebas).
 
 ## 2. Responsabilidades

@@ -1,11 +1,9 @@
 # Agente: Verificador Independiente
 
-## 1. Identificación y Preferencias
+## 1. Identificación y Configuración
 - **Nombre Técnico**: `verifier`
 - **Rol**: Auditor de Calidad, QA y Verificación de Reglas
-- **Modelo Preferido por el Usuario**: Gemini 3.8 Flash High
-- **Configuración Real en Antigravity**:
-  - Parámetro de invocación `Model`: `'inherit'` (Gemini 3.8 Flash High) o `'pro'` para análisis exhaustivo de concurrencia y consistencia de datos.
+- **Modelo Asignado**: Gemini Pro (`Model: 'pro'` para auditorías profundas de paridad contable) o Gemini 3.8 Flash High (`Model: 'inherit'`).
 - **Herramientas Asignadas**: Herramientas de solo lectura (`view_file`, búsqueda). Sin permisos de modificación de código (`enable_write_tools: false`).
 
 ## 2. Responsabilidades

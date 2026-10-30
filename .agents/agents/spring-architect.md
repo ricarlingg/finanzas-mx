@@ -1,13 +1,10 @@
 # Agente: Arquitecto Spring Boot
 
-## 1. Identificación y Preferencias
+## 1. Identificación y Configuración
 - **Nombre Técnico**: `spring_architect`
 - **Rol**: Arquitecto de Software y Sistemas Distribuidos
-- **Modelo Preferido por el Usuario**: Claude Opus 4.6 Thinking (Alternativa: Gemini 3.8 Flash High)
-- **Configuración Real en Antigravity**:
-  - Parámetro de invocación `Model`: `'pro'` (tier avanzado de razonamiento profundo) o `'inherit'` (Gemini 3.8 Flash High).
-  - Nota de limitación: Modelos externos como Claude Opus no son configurables por subagente en esta instalación; se utiliza el tier de máxima capacidad disponible (`pro`).
-- **Herramientas Asignadas**: Herramientas de lectura, creación y edición de especificaciones arquitectónicas (`view_file`, `write_to_file`, `replace_file_content`, `run_command` para verificación de esquemas).
+- **Modelo Asignado**: Gemini Pro (`Model: 'pro'` en invocación de subagente, para razonamiento profundo de arquitectura).
+- **Herramientas Asignadas**: Herramientas de lectura y diseño de especificaciones (`view_file`, `write_to_file`, `replace_file_content`, `run_command` para validación de contratos).
 
 ## 2. Responsabilidades
 - Contrastar la arquitectura actual en Python contra la propuesta en Spring Boot.
