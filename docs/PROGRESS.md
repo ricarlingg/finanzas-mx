@@ -42,6 +42,7 @@ Todos los entregables derivados de las Fases 0 y 1 se encuentran versionados en 
   - [docs/05-registro-preguntas-abiertas-y-contradicciones.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/05-registro-preguntas-abiertas-y-contradicciones.md): Registro de dilemas, contradicciones C-01 a C-06 y preguntas P-01 a P-11.
   - [docs/06-arquitectura-clientes-multiplataforma-y-sync.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/06-arquitectura-clientes-multiplataforma-y-sync.md): Comparativa objetiva de tecnologías clientes y estrategia de API.
   - [docs/07-alcance-mvp-y-plan-fases.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/07-alcance-mvp-y-plan-fases.md): Alcance del MVP y plan de ejecución con entradas y criterios.
+  - [docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md): Especificación arquitectónica de Fase 2, contratos OpenAPI 3.1, DDL Flyway y secuencia de sincronización del slice vertical.
 
 ---
 
