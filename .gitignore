@@ -1,0 +1,74 @@
+# ==============================================================================
+# Git Ignore - Finanzas MX (Spring Boot & Clientes Multiplataforma)
+# ==============================================================================
+
+# Entorno y Secretos
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.keystore
+secrets/
+
+# Java & Compilación Spring Boot
+target/
+build/
+.gradle/
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+
+# IDEs & Editores
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*~
+
+# Python (si se usan herramientas auxiliares o comparadores)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+*.egg-info/
+dist/
+
+# Bases de Datos Locales y Archivos Temporales
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.log
+logs/
+tmp/
+temp/
+
+# Sistema Operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Clientes Web y Móviles (futuros)
+node_modules/
+.npm/
+dist/
+.expo/
+.next/
+android/.gradle/
+android/app/build/
+ios/Pods/
+ios/build/
