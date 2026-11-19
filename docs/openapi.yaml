@@ -1,0 +1,1561 @@
+openapi: 3.1.0
+info:
+  title: Finanzas MX - API REST Autoritativa
+  description: >
+    Especificación formal de contratos OpenAPI 3.1 para el backend de Finanzas MX
+    construido en Spring Boot 3.3.5 y Java 21 LTS.
+
+    Principios arquitectónicos aplicados:
+    - Backend autoritativo como única fuente de verdad contable y de saldos.
+    - Cero floats binarios: Todos los importes monetarios se manejan en formato estricto `NUMERIC(14,2)`.
+    - Transacciones atómicas ACID con soporte de idempotencia obligatoria mediante cabecera `Idempotency-Key` (UUIDv4).
+    - Prevención de fuga de datos sensibles: Prohibición explícita de campos PAN (>4 dígitos), CVV o NIP de tarjetas bancarias.
+    - Respuestas de error estandarizadas conforme a RFC 9457 (Problem Details).
+    - Protocolo de sincronización incremental offline/online por lotes (batch) con resolución determinista de conflictos.
+  version: 1.0.0
+  contact:
+    name: Arquitectura Finanzas MX
+    email: arquitectura@finanzasmx.com
+
+servers:
+  - url: http://localhost:8080
+    description: Servidor de desarrollo local (Spring Boot / H2 modo PostgreSQL)
+  - url: https://api.finanzasmx.com
+    description: Entorno de producción (PostgreSQL 16+)
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ============================================================================
+  # MÓDULO: AUTENTICACIÓN Y SESIONES (/api/v1/auth)
+  # ============================================================================
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Autenticación
+      summary: Registro de nuevo usuario
+      description: Crea una cuenta de usuario y retorna un token de sesión de revocación inmediata.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Usuario registrado exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '409':
+          description: El correo electrónico ya está registrado.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Autenticación
+      summary: Inicio de sesión
+      description: Autentica credenciales (correo y contraseña) y emite un token de sesión opaco con hash SHA-256.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Autenticación exitosa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/auth/demo-login:
+    post:
+      tags:
+        - Autenticación
+      summary: Inicio de sesión demo
+      description: Acceso inmediato con perfil de demostración precargado de datos.
+      security: []
+      responses:
+        '200':
+          description: Sesión de demostración inicializada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /api/v1/auth/logout:
+    post:
+      tags:
+        - Autenticación
+      summary: Cierre de sesión y revocación de token
+      description: Revoca inmediatamente el token de sesión en la base de datos eliminando el registro correspondiente.
+      responses:
+        '204':
+          description: Sesión revocada con éxito.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/auth/me:
+    get:
+      tags:
+        - Autenticación
+      summary: Perfil del usuario autenticado
+      description: Devuelve la información básica y moneda por defecto del usuario autenticado.
+      responses:
+        '200':
+          description: Información del usuario actual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  # ============================================================================
+  # MÓDULO: CUENTAS BANCARIAS Y EFECTIVO (/api/v1/accounts)
+  # ============================================================================
+  /api/v1/accounts:
+    get:
+      tags:
+        - Cuentas
+      summary: Lista de cuentas bancarias y efectivo
+      description: Recupera las cuentas activas o archivadas pertenecientes al usuario autenticado.
+      parameters:
+        - name: include_archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Incluir cuentas archivadas en la respuesta.
+      responses:
+        '200':
+          description: Lista de cuentas recuperada.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - Cuentas
+      summary: Crear nueva cuenta bancaria o de efectivo
+      description: Registra una nueva cuenta bancaria (débito, nómina, ahorro o efectivo).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccountRequest'
+      responses:
+        '201':
+          description: Cuenta creada exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/accounts/{id}:
+    get:
+      tags:
+        - Cuentas
+      summary: Detalle de una cuenta
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Detalle de la cuenta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - Cuentas
+      summary: Actualizar datos de una cuenta
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAccountRequest'
+      responses:
+        '200':
+          description: Cuenta actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/accounts/transfer:
+    post:
+      tags:
+        - Cuentas
+      summary: Transferencia entre cuentas propias
+      description: Ejecuta una transferencia atómica debitando la cuenta de origen y acreditando la cuenta de destino.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+      responses:
+        '201':
+          description: Transferencia procesada exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/accounts/{id}/reconcile:
+    post:
+      tags:
+        - Cuentas
+      summary: Conciliación formal de saldo bancario
+      description: Operación exclusivamente online que alinea el saldo en sistema con el estado de cuenta real del banco mediante un asiento de ajuste contable.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReconcileAccountRequest'
+      responses:
+        '200':
+          description: Saldo conciliado exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # MÓDULO: TARJETAS DE CRÉDITO (/api/v1/cards)
+  # ============================================================================
+  /api/v1/cards:
+    get:
+      tags:
+        - Tarjetas de Crédito
+      summary: Listar tarjetas de crédito
+      description: Retorna todas las tarjetas registradas con su límite, deuda acumulada y crédito disponible calculado.
+      responses:
+        '200':
+          description: Lista de tarjetas de crédito.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CreditCardResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - Tarjetas de Crédito
+      summary: Registrar tarjeta de crédito
+      description: Alta de tarjeta bancaria. Prohibido estrictamente ingresar números completos de tarjeta (PAN) o códigos de seguridad (CVV).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCreditCardRequest'
+      responses:
+        '201':
+          description: Tarjeta creada exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditCardResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/cards/{id}:
+    get:
+      tags:
+        - Tarjetas de Crédito
+      summary: Detalle de tarjeta de crédito
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Información detallada de la tarjeta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditCardResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - Tarjetas de Crédito
+      summary: Actualizar tarjeta de crédito
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCreditCardRequest'
+      responses:
+        '200':
+          description: Tarjeta actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditCardResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/cards/{id}/pay:
+    post:
+      tags:
+        - Tarjetas de Crédito
+      summary: Pago a tarjeta de crédito desde cuenta de débito
+      description: Amortiza deuda de tarjeta descontando fondos de una cuenta bancaria con validación atómica y recálculo de crédito disponible.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardPaymentRequest'
+      responses:
+        '200':
+          description: Pago aplicado exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardPaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # MÓDULO: GASTOS Y TRANSACCIONES (/api/v1/expenses, /api/v1/transactions)
+  # ============================================================================
+  /api/v1/expenses:
+    post:
+      tags:
+        - Gastos y Transacciones
+      summary: Registro de gasto económico (Slice Vertical)
+      description: >
+        Punto neurálgico del slice vertical offline/online. Registra un gasto en cuenta (débito/efectivo)
+        o tarjeta de crédito con clave de idempotencia obligatoria. Ejecuta validación contable y detección de duplicados.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExpenseRequest'
+      responses:
+        '201':
+          description: Gasto registrado exitosamente en el servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          description: Regla de negocio violada (ej. crédito insuficiente en tarjeta).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /api/v1/transactions:
+    get:
+      tags:
+        - Gastos y Transacciones
+      summary: Consulta del libro mayor de transacciones
+      description: Retorna movimientos paginados con múltiples criterios de filtrado.
+      parameters:
+        - name: account_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: card_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: category_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [expense, income, transfer_in, transfer_out, card_payment, adjustment]
+        - name: start_date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Listado paginado de transacciones.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPageResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/transactions/{id}:
+    get:
+      tags:
+        - Gastos y Transacciones
+      summary: Detalle de una transacción
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Movimiento localizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/transactions/{id}/cancel:
+    post:
+      tags:
+        - Gastos y Transacciones
+      summary: Cancelar movimiento contable
+      description: Reversa el efecto contable del movimiento en la cuenta o tarjeta y cambia su estado a cancelled.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '200':
+          description: Transacción cancelada y saldos revertidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/categories:
+    get:
+      tags:
+        - Categorías
+      summary: Listado de categorías
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [expense, income]
+      responses:
+        '200':
+          description: Catálogo de categorías del usuario.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - Categorías
+      summary: Crear categoría
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryRequest'
+      responses:
+        '201':
+          description: Categoría creada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  # ============================================================================
+  # MÓDULO: SINCRONIZACIÓN OFFLINE / ONLINE (/api/v1/sync)
+  # ============================================================================
+  /api/v1/sync/batch:
+    post:
+      tags:
+        - Sincronización
+      summary: Sincronización por lotes de mutaciones offline (Push)
+      description: >
+        Procesa de manera transaccional una lista de mutaciones encoladas por clientes móviles o web
+        durante el estado offline. Cada mutación contiene su propio mutation_id e idempotency_key.
+        Devuelve el estado de procesamiento de cada ítem y el mapeo de IDs temporales a canónicos.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncBatchRequest'
+      responses:
+        '200':
+          description: Lote de mutaciones procesado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncBatchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/sync/pull:
+    get:
+      tags:
+        - Sincronización
+      summary: Descarga incremental de cambios del servidor (Pull)
+      description: >
+        Devuelve las entidades actualizadas o eliminadas lógicamente (tombstones) desde la última
+        fecha de sincronización provista por el cliente.
+      parameters:
+        - name: since_timestamp
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Timestamp ISO-8601 UTC de la última sincronización exitosa del cliente.
+      responses:
+        '200':
+          description: Cambios incrementales descargados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPullResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/sync/status:
+    get:
+      tags:
+        - Sincronización
+      summary: Estado del motor de sincronización y hora del servidor
+      description: Permite a los clientes comprobar la conectividad autoritativa y obtener el timestamp de referencia UTC.
+      responses:
+        '200':
+          description: Estado del servicio de sincronización.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncStatusResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+# ==============================================================================
+# COMPONENTES Y ESQUEMAS
+# ==============================================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: OPAQUE
+      description: >
+        Token de sesión emitido por el backend. El valor del token se envía como:
+        `Authorization: Bearer <token_opaco>`.
+
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Identificador único del recurso.
+
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Clave UUIDv4 única para garantizar procesamiento exactamente una vez en mutaciones.
+
+  responses:
+    BadRequestError:
+      description: Solicitud con formato o validaciones incorrectas.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    UnauthorizedError:
+      description: Token no provisto, inválido o revocado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    NotFoundError:
+      description: Recurso no encontrado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+  schemas:
+    # --------------------------------------------------------------------------
+    # Esquema Estándar de Error RFC 9457
+    # --------------------------------------------------------------------------
+    ProblemDetail:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+          example: "https://finanzasmx.com/errors/validation-error"
+        title:
+          type: string
+          example: "Error de validación"
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          example: "El importe debe ser mayor a cero y en formato decimal estricto."
+        instance:
+          type: string
+          example: "/api/v1/expenses"
+        code:
+          type: string
+          example: "FIN_VAL_001"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-30T15:45:00Z"
+        invalid_params:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              reason:
+                type: string
+
+    # --------------------------------------------------------------------------
+    # Autenticación DTOs
+    # --------------------------------------------------------------------------
+    RegisterRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: "Ricardo Silva"
+        email:
+          type: string
+          format: email
+          example: "ricardo@ejemplo.com"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          example: "SeguridadMX#2026"
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          default: "MXN"
+          example: "MXN"
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "ricardo@ejemplo.com"
+        password:
+          type: string
+          format: password
+          example: "SeguridadMX#2026"
+
+    AuthResponse:
+      type: object
+      required:
+        - token
+        - user
+        - expires_at
+      properties:
+        token:
+          type: string
+          description: Token de sesión opaco generado por el servidor.
+          example: "tok_550e8400e29b41d4a716446655440000"
+        expires_at:
+          type: string
+          format: date-time
+          example: "2026-11-29T18:00:00Z"
+        user:
+          $ref: '#/components/schemas/UserProfileResponse'
+
+    UserProfileResponse:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - currency
+        - created_at
+      properties:
+        id:
+          type: string
+          example: "usr_a1b2c3d4"
+        name:
+          type: string
+          example: "Ricardo Silva"
+        email:
+          type: string
+          example: "ricardo@ejemplo.com"
+        currency:
+          type: string
+          example: "MXN"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-10-30T10:00:00Z"
+
+    # --------------------------------------------------------------------------
+    # Cuentas DTOs
+    # --------------------------------------------------------------------------
+    CreateAccountRequest:
+      type: object
+      required:
+        - name
+        - account_type
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: "BBVA Nómina"
+        account_type:
+          type: string
+          enum: [debito, nomina, ahorro, efectivo]
+          example: "nomina"
+        initial_balance:
+          type: string
+          pattern: '^[0-9]+(\.[0-9]{2})?$'
+          default: "0.00"
+          example: "15000.00"
+
+    UpdateAccountRequest:
+      type: object
+      required:
+        - name
+        - account_type
+        - status
+      properties:
+        name:
+          type: string
+          example: "BBVA Nómina Principal"
+        account_type:
+          type: string
+          enum: [debito, nomina, ahorro, efectivo]
+          example: "nomina"
+        status:
+          type: string
+          enum: [active, archived]
+          example: "active"
+
+    AccountResponse:
+      type: object
+      required:
+        - id
+        - name
+        - account_type
+        - current_balance
+        - status
+        - created_at
+      properties:
+        id:
+          type: string
+          example: "acc_01"
+        name:
+          type: string
+          example: "BBVA Nómina"
+        account_type:
+          type: string
+          example: "nomina"
+        current_balance:
+          type: string
+          description: Saldo actual con precisión decimal NUMERIC(14,2).
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          example: "14549.50"
+        status:
+          type: string
+          example: "active"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-10-30T10:00:00Z"
+
+    TransferRequest:
+      type: object
+      required:
+        - from_account_id
+        - to_account_id
+        - amount
+        - date
+      properties:
+        from_account_id:
+          type: string
+          example: "acc_nomina"
+        to_account_id:
+          type: string
+          example: "acc_ahorro"
+        amount:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "3000.00"
+        description:
+          type: string
+          example: "Traspaso mensual a fondo de emergencia"
+        date:
+          type: string
+          format: date
+          example: "2026-10-30"
+
+    TransferResponse:
+      type: object
+      required:
+        - transfer_out_tx_id
+        - transfer_in_tx_id
+        - from_account_balance
+        - to_account_balance
+      properties:
+        transfer_out_tx_id:
+          type: string
+          example: "tx_out_001"
+        transfer_in_tx_id:
+          type: string
+          example: "tx_in_001"
+        from_account_balance:
+          type: string
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          example: "11549.50"
+        to_account_balance:
+          type: string
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          example: "53000.00"
+
+    ReconcileAccountRequest:
+      type: object
+      required:
+        - real_balance
+      properties:
+        real_balance:
+          type: string
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          example: "14500.00"
+        notes:
+          type: string
+          example: "Ajuste por comisión por manejo de cuenta no registrada"
+
+    # --------------------------------------------------------------------------
+    # Tarjetas de Crédito DTOs
+    # --------------------------------------------------------------------------
+    CreateCreditCardRequest:
+      type: object
+      required:
+        - bank
+        - name
+        - last_four
+        - credit_limit
+        - cut_day
+      properties:
+        bank:
+          type: string
+          example: "BBVA"
+        name:
+          type: string
+          example: "Tarjeta Azul"
+        last_four:
+          type: string
+          pattern: '^[0-9]{0,4}$'
+          description: Solo los últimos 4 dígitos. Prohibido estrictamente ingresar PAN o CVV.
+          example: "4589"
+        credit_limit:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "50000.00"
+        cut_day:
+          type: integer
+          minimum: 1
+          maximum: 31
+          example: 12
+        initial_balance:
+          type: string
+          pattern: '^[0-9]+(\.[0-9]{2})?$'
+          default: "0.00"
+          example: "0.00"
+
+    UpdateCreditCardRequest:
+      type: object
+      required:
+        - bank
+        - name
+        - last_four
+        - credit_limit
+        - cut_day
+        - status
+      properties:
+        bank:
+          type: string
+          example: "BBVA"
+        name:
+          type: string
+          example: "Tarjeta Oro Reclasificada"
+        last_four:
+          type: string
+          pattern: '^[0-9]{0,4}$'
+          example: "4589"
+        credit_limit:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "65000.00"
+        cut_day:
+          type: integer
+          minimum: 1
+          maximum: 31
+          example: 12
+        status:
+          type: string
+          enum: [active, archived]
+          example: "active"
+
+    CreditCardResponse:
+      type: object
+      required:
+        - id
+        - bank
+        - name
+        - last_four
+        - credit_limit
+        - current_balance
+        - available_credit
+        - cut_day
+        - status
+        - created_at
+      properties:
+        id:
+          type: string
+          example: "crd_bbva_oro"
+        bank:
+          type: string
+          example: "BBVA"
+        name:
+          type: string
+          example: "Tarjeta Oro"
+        last_four:
+          type: string
+          example: "4589"
+        credit_limit:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "50000.00"
+        current_balance:
+          type: string
+          description: Deuda acumulada en la tarjeta.
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "3200.00"
+        available_credit:
+          type: string
+          description: Crédito disponible calculado autoritativamente (Límite - Deuda).
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "46800.00"
+        cut_day:
+          type: integer
+          example: 12
+        status:
+          type: string
+          example: "active"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-10-30T10:00:00Z"
+
+    CardPaymentRequest:
+      type: object
+      required:
+        - from_account_id
+        - amount
+        - date
+      properties:
+        from_account_id:
+          type: string
+          example: "acc_nomina"
+        amount:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "3200.00"
+        date:
+          type: string
+          format: date
+          example: "2026-10-30"
+        description:
+          type: string
+          example: "Pago para no generar intereses mes de octubre"
+
+    CardPaymentResponse:
+      type: object
+      required:
+        - payment_tx_id
+        - updated_account_balance
+        - updated_card_debt
+        - updated_available_credit
+      properties:
+        payment_tx_id:
+          type: string
+          example: "tx_pay_001"
+        updated_account_balance:
+          type: string
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          example: "11349.50"
+        updated_card_debt:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "0.00"
+        updated_available_credit:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "50000.00"
+
+    # --------------------------------------------------------------------------
+    # Gastos y Transacciones DTOs
+    # --------------------------------------------------------------------------
+    CreateExpenseRequest:
+      type: object
+      required:
+        - client_tx_id
+        - amount
+        - description
+        - payment_method
+        - date
+      properties:
+        client_tx_id:
+          type: string
+          description: ID temporal generado por el cliente offline para trazabilidad.
+          example: "tx_loc_550e8400-e29b-41d4-a716-446655440000"
+        account_id:
+          type: string
+          nullable: true
+          description: Obligatorio si el método de pago es débito o efectivo.
+          example: "acc_01"
+        card_id:
+          type: string
+          nullable: true
+          description: Obligatorio si el método de pago es tarjeta_credito.
+          example: "crd_bbva_oro"
+        category_id:
+          type: string
+          nullable: true
+          example: "cat_supermercado"
+        amount:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "450.50"
+        description:
+          type: string
+          example: "Despensa quincenal"
+        merchant:
+          type: string
+          example: "Walmart Supercenter"
+        payment_method:
+          type: string
+          enum: [debito, efectivo, tarjeta_credito]
+          example: "debito"
+        date:
+          type: string
+          format: date
+          example: "2026-10-30"
+
+    ExpenseResponse:
+      type: object
+      required:
+        - id
+        - client_tx_id
+        - status
+      properties:
+        id:
+          type: string
+          description: ID definitivo y canónico asignado por el servidor Spring Boot.
+          example: "tx_a1b2c3d4e5f60718"
+        client_tx_id:
+          type: string
+          example: "tx_loc_550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum: [completed]
+          example: "completed"
+        updated_account_balance:
+          type: string
+          nullable: true
+          pattern: '^-?[0-9]+\.[0-9]{2}$'
+          example: "9549.50"
+        updated_card_debt:
+          type: string
+          nullable: true
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "3200.00"
+        updated_available_credit:
+          type: string
+          nullable: true
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "46800.00"
+        potential_duplicates:
+          type: array
+          items:
+            type: string
+          description: Lista de IDs canónicos detectados como posibles duplicados contables.
+          example: []
+
+    TransactionResponse:
+      type: object
+      required:
+        - id
+        - user_id
+        - type
+        - amount
+        - description
+        - payment_method
+        - date
+        - status
+        - created_at
+      properties:
+        id:
+          type: string
+          example: "tx_a1b2c3d4e5f60718"
+        user_id:
+          type: string
+          example: "usr_a1b2c3d4"
+        account_id:
+          type: string
+          nullable: true
+          example: "acc_01"
+        card_id:
+          type: string
+          nullable: true
+          example: null
+        category_id:
+          type: string
+          nullable: true
+          example: "cat_supermercado"
+        type:
+          type: string
+          enum: [expense, income, transfer_in, transfer_out, card_payment, adjustment]
+          example: "expense"
+        amount:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          example: "450.50"
+        description:
+          type: string
+          example: "Despensa quincenal"
+        merchant:
+          type: string
+          example: "Walmart Supercenter"
+        payment_method:
+          type: string
+          example: "debito"
+        date:
+          type: string
+          format: date
+          example: "2026-10-30"
+        status:
+          type: string
+          enum: [completed, cancelled]
+          example: "completed"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-10-30T10:00:00Z"
+
+    TransactionPageResponse:
+      type: object
+      required:
+        - items
+        - page
+        - size
+        - total_items
+        - total_pages
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionResponse'
+        page:
+          type: integer
+          example: 0
+        size:
+          type: integer
+          example: 20
+        total_items:
+          type: integer
+          example: 142
+        total_pages:
+          type: integer
+          example: 8
+
+    # --------------------------------------------------------------------------
+    # Categorías DTOs
+    # --------------------------------------------------------------------------
+    CreateCategoryRequest:
+      type: object
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          example: "Supermercado"
+        type:
+          type: string
+          enum: [expense, income]
+          example: "expense"
+        icon:
+          type: string
+          default: "tag"
+          example: "shopping-cart"
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          default: "#10b981"
+          example: "#10b981"
+
+    CategoryResponse:
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - icon
+        - color
+      properties:
+        id:
+          type: string
+          example: "cat_supermercado"
+        name:
+          type: string
+          example: "Supermercado"
+        type:
+          type: string
+          example: "expense"
+        icon:
+          type: string
+          example: "shopping-cart"
+        color:
+          type: string
+          example: "#10b981"
+
+    # --------------------------------------------------------------------------
+    # Sincronización Offline/Online DTOs
+    # --------------------------------------------------------------------------
+    MutationItem:
+      type: object
+      required:
+        - mutation_id
+        - entity_name
+        - operation_type
+        - client_timestamp
+        - idempotency_key
+        - payload
+      properties:
+        mutation_id:
+          type: string
+          format: uuid
+          example: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+        entity_name:
+          type: string
+          enum: [transaction, account, card, category]
+          example: "transaction"
+        operation_type:
+          type: string
+          enum: [CREATE, UPDATE, DELETE]
+          example: "CREATE"
+        client_timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-30T15:45:00Z"
+        idempotency_key:
+          type: string
+          format: uuid
+          example: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+        payload:
+          type: object
+          description: Carga útil con los datos de la entidad a modificar.
+
+    SyncBatchRequest:
+      type: object
+      required:
+        - client_id
+        - mutations
+      properties:
+        client_id:
+          type: string
+          example: "mobile_client_ios_01"
+        mutations:
+          type: array
+          items:
+            $ref: '#/components/schemas/MutationItem'
+
+    MutationResult:
+      type: object
+      required:
+        - mutation_id
+        - status
+      properties:
+        mutation_id:
+          type: string
+          format: uuid
+          example: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+        status:
+          type: string
+          enum: [APPLIED, IDEMPOTENT_REPLAY, CONFLICT_RESOLVED, REJECTED]
+          example: "APPLIED"
+        temporary_id:
+          type: string
+          nullable: true
+          example: "tx_loc_550e8400-e29b-41d4-a716-446655440000"
+        canonical_id:
+          type: string
+          nullable: true
+          example: "tx_a1b2c3d4e5f60718"
+        error_detail:
+          type: string
+          nullable: true
+          example: null
+
+    SyncBatchResponse:
+      type: object
+      required:
+        - processed_at
+        - results
+        - server_timestamp
+      properties:
+        processed_at:
+          type: string
+          format: date-time
+          example: "2026-10-30T15:45:01Z"
+        server_timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-30T15:45:01Z"
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MutationResult'
+
+    TombstoneItem:
+      type: object
+      required:
+        - entity_name
+        - id
+        - deleted_at
+      properties:
+        entity_name:
+          type: string
+          example: "transaction"
+        id:
+          type: string
+          example: "tx_old_001"
+        deleted_at:
+          type: string
+          format: date-time
+          example: "2026-10-30T12:00:00Z"
+
+    SyncPullResponse:
+      type: object
+      required:
+        - server_timestamp
+        - accounts
+        - cards
+        - categories
+        - transactions
+        - tombstones
+      properties:
+        server_timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-30T15:45:01Z"
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountResponse'
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreditCardResponse'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryResponse'
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionResponse'
+        tombstones:
+          type: array
+          items:
+            $ref: '#/components/schemas/TombstoneItem'
+
+    SyncStatusResponse:
+      type: object
+      required:
+        - server_timestamp
+        - status
+        - active_sessions_count
+      properties:
+        server_timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-30T15:45:01Z"
+        status:
+          type: string
+          example: "OPERATIONAL"
+        active_sessions_count:
+          type: integer
+          example: 1
