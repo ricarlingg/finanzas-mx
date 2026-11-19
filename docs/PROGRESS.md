@@ -15,15 +15,15 @@
 | **Fase 1** | **Consolidación y Especificación** | **COMPLETADA** | 7 documentos maestros generados en `docs/`: índice, requisitos trazables, glosario, matriz offline/online, contradicciones/preguntas, arquitectura de clientes y plan por fases. |
 | **Fase 2** | **Arquitectura y Contratos Técnicos** | **COMPLETADA** | Especificación OpenAPI 3.1.0 (`docs/openapi.yaml`), DDL Flyway `V1__initial_schema.sql` (7 tablas maestras con `NUMERIC(14,2)` y `TIMESTAMP WITH TIME ZONE`), pom.xml con Spring Boot 3.3.5 y Java 21 LTS. |
 | **Fase 3** | **Prueba Offline/Online (Vertical Slice)** | **COMPLETADA** | Slice vertical verificado de extremo a extremo: Backend Spring Boot (8 tests exitosos: entidades, repositorios, deducción bancaria, deuda de crédito, detección pasiva de duplicados y caché de idempotencia 24h) y Cliente Mobile (`OfflineSyncEngine` con aritmética exacta de centavos BigInt, mutaciones optimistas, resiliencia a reinicios y sincronización idempotente con 7/7 tests superados). |
-| **Fase 4** | **MVP Web y Backend Spring Boot** | **EN PROGRESO** | Módulos financieros integrales: Transferencias entre cuentas, Pago de tarjetas con conciliación FIFO de MSI, Compras MSI con absorción de redondeo en N-ésima cuota, Presupuestos mensuales (70/90/100%) y Dashboard de 12 KPIs con *Safe to Spend*. Embebido de SPA Web en `/static/`. |
-| **Fase 5** | **Clientes Móviles (iOS y Android)** | Pendiente | Bloqueada por Fase 4. |
+| **Fase 4** | **MVP Web y Backend Spring Boot** | **COMPLETADA** | Módulos financieros integrales implementados y verificados: Transferencias entre cuentas (neutras, atómicas), Pagos de tarjeta con conciliación FIFO de cuotas MSI, Compras MSI con absorción exacta de centavos en la N-ésima cuota, Presupuestos mensuales con alertas preventivas y críticas (70/90/100%), y Dashboard analítico de 12 KPIs con *Safe to Spend*. Cliente SPA Web embebido en `src/main/resources/static/` con bienvenida automática y compatibilidad de rutas `/api/v1` y `/api`. Suite automatizada Spring Boot con 18 tests superados al 100%. |
+| **Fase 5** | **Clientes Móviles (iOS y Android)** | **EN PROGRESO** | Estructura modular de la app React Native / Expo (`mobile/`), pantallas operativas (Dashboard, Transacciones, Tarjetas, Presupuestos), persistencia local en SQLite y sincronización bidireccional contra el backend con reintentos idempotentes. |
 | **Fase 6** | **Piloto, Seguridad y Despliegue** | Pendiente | Bloqueada por Fase 5. |
 
 ---
 
 ## 2. Inventario de Entregables Generados
 
-Todos los entregables derivados de las Fases 0, 1, 2 y 3 se encuentran versionados en el repositorio:
+Todos los entregables derivados de las Fases 0, 1, 2, 3 y 4 se encuentran versionados en el repositorio:
 
 - **Reglas del Proyecto**:
   - [AGENTS.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/AGENTS.md): Reglas permanentes de concurrencia, roles y precisión financiera.
@@ -43,12 +43,14 @@ Todos los entregables derivados de las Fases 0, 1, 2 y 3 se encuentran versionad
   - [docs/06-arquitectura-clientes-multiplataforma-y-sync.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/06-arquitectura-clientes-multiplataforma-y-sync.md): Comparativa objetiva de tecnologías clientes y estrategia de API.
   - [docs/07-alcance-mvp-y-plan-fases.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/07-alcance-mvp-y-plan-fases.md): Alcance del MVP y plan de ejecución con entradas y criterios.
   - [docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md): Especificación arquitectónica de Fase 2, contratos OpenAPI 3.1, DDL Flyway y secuencia de sincronización del slice vertical.
-- **Entregables de Arquitectura y Código (Fases 2 y 3)**:
+- **Entregables de Arquitectura y Backend (Fases 2, 3 y 4)**:
   - [docs/openapi.yaml](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/openapi.yaml): Especificación OpenAPI 3.1.0 completa.
   - [pom.xml](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/pom.xml): Dependencias Spring Boot 3.3.5, Java 21, Flyway, PostgreSQL, H2, Lombok.
-  - [src/main/resources/db/migration/V1__initial_schema.sql](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/db/migration/V1__initial_schema.sql): Migración Flyway inicial con tipos `NUMERIC(14,2)` y `TIMESTAMP WITH TIME ZONE`.
-  - [src/main/java/com/finanzasmx/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/java/com/finanzasmx/): Implementación modular backend de Auth, Cuentas, Tarjetas, Transacciones y Sincronización.
-  - [mobile/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/mobile/): Motor de sincronización offline con aritmética exacta en centavos (`BigInt`) y suite de pruebas (`test-offline-sync-harness.js`).
+  - [src/main/resources/db/migration/V1__initial_schema.sql](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/db/migration/V1__initial_schema.sql): Migración inicial (7 tablas maestras con `NUMERIC(14,2)`).
+  - [src/main/resources/db/migration/V2__mvp_modules.sql](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/db/migration/V2__mvp_modules.sql): Migración de módulos MVP (transferencias, pagos, compras MSI, cuotas con columna `payment_origin` y presupuestos).
+  - [src/main/java/com/finanzasmx/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/java/com/finanzasmx/): Implementación modular backend completa (Auth, Cuentas, Tarjetas, Transacciones, Sincronización, MSI, Presupuestos y Analíticas).
+  - [src/main/resources/static/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/static/): SPA Web embebida con bienvenida automática y compatibilidad dual `/api/v1` y `/api`.
+  - [mobile/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/mobile/): Motor de sincronización offline con aritmética en centavos (`BigInt`) y test harness automatizado.
 
 ---
 
@@ -72,13 +74,10 @@ Las decisiones formuladas con base en las recomendaciones han quedado formalment
 
 ---
 
-## 5. Próxima Tarea Concreta (Fase 4: MVP Web y Módulos Financieros Backend)
+## 5. Próxima Tarea Concreta (Fase 5: Clientes Móviles iOS y Android)
 
-- **Módulos Backend a Implementar**:
-  1. `TransferService` & `TransferController`: Transferencias entre cuentas (neutras, sin categoría, validación de saldo disponible).
-  2. `CardPaymentService` & `CardPaymentController`: Pago de tarjeta de crédito (débito a cuenta bancaria, reducción de pasivo sin duplicar gasto, conciliación FIFO de cuotas MSI vencidas/pendientes).
-  3. `MsiService` & `MsiController`: Compra a Meses Sin Intereses con desglose exacto de cuotas mensuales y absorción del residuo de redondeo en la N-ésima cuota.
-  4. `BudgetService` & `BudgetController`: Presupuestos mensuales por categoría con alertas al 70%, 90% y 100%.
-  5. `AnalyticsService` & `AnalyticsController`: Tablero financiero con 12 KPIs y cálculo autoritativo de *Safe to Spend* (Capacidad de Gasto Seguro).
-- **Web SPA**:
-  - Embeber cliente web en `src/main/resources/static/` conectado a los endpoints `/api/v1/`.
+- Desarrollar la arquitectura de pantallas en React Native (`mobile/src/screens/` y `mobile/src/components/`):
+  1. `DashboardScreen`: Visualización de los 12 KPIs patrimoniales y *Safe to Spend*.
+  2. `TransactionForm`: Registro offline optimista con selector de débito / tarjeta de crédito / MSI.
+  3. `CardListScreen`: Gestión de tarjetas, saldo al corte, cuotas MSI y registro de pagos.
+  4. `SyncStatusBadge`: Indicador visual del estado de sincronización (Online / Offline / Mutaciones pendientes en cola).
