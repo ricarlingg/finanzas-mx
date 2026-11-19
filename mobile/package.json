@@ -1,0 +1,19 @@
+{
+  "name": "finanzas-mx-mobile",
+  "version": "1.0.0",
+  "description": "Cliente móvil multiplataforma para Finanzas MX con soporte offline primero en React Native / Expo",
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "test:offline-sync": "node test-offline-sync-harness.js"
+  },
+  "dependencies": {
+    "expo": "~51.0.0",
+    "expo-sqlite": "~14.0.0",
+    "expo-local-authentication": "~14.0.0",
+    "expo-secure-store": "~13.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  }
+}
