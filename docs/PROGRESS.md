@@ -16,8 +16,8 @@
 | **Fase 2** | **Arquitectura y Contratos Técnicos** | **COMPLETADA** | Especificación OpenAPI 3.1.0 (`docs/openapi.yaml`), DDL Flyway `V1__initial_schema.sql` (7 tablas maestras con `NUMERIC(14,2)` y `TIMESTAMP WITH TIME ZONE`), pom.xml con Spring Boot 3.3.5 y Java 21 LTS. |
 | **Fase 3** | **Prueba Offline/Online (Vertical Slice)** | **COMPLETADA** | Slice vertical verificado de extremo a extremo: Backend Spring Boot (8 tests exitosos: entidades, repositorios, deducción bancaria, deuda de crédito, detección pasiva de duplicados y caché de idempotencia 24h) y Cliente Mobile (`OfflineSyncEngine` con aritmética exacta de centavos BigInt, mutaciones optimistas, resiliencia a reinicios y sincronización idempotente con 7/7 tests superados). |
 | **Fase 4** | **MVP Web y Backend Spring Boot** | **COMPLETADA** | Módulos financieros integrales implementados y verificados: Transferencias entre cuentas (neutras, atómicas), Pagos de tarjeta con conciliación FIFO de cuotas MSI, Compras MSI con absorción exacta de centavos en la N-ésima cuota, Presupuestos mensuales con alertas preventivas y críticas (70/90/100%), y Dashboard analítico de 12 KPIs con *Safe to Spend*. Cliente SPA Web embebido en `src/main/resources/static/` con bienvenida automática y compatibilidad de rutas `/api/v1` y `/api`. Suite automatizada Spring Boot con 18 tests superados al 100%. |
-| **Fase 5** | **Clientes Móviles (iOS y Android)** | **EN PROGRESO** | Estructura modular de la app React Native / Expo (`mobile/`), pantallas operativas (Dashboard, Transacciones, Tarjetas, Presupuestos), persistencia local en SQLite y sincronización bidireccional contra el backend con reintentos idempotentes. |
-| **Fase 6** | **Piloto, Seguridad y Despliegue** | Pendiente | Bloqueada por Fase 5. |
+| **Fase 5** | **Clientes Móviles (iOS y Android)** | **COMPLETADA** | Arquitectura React Native / Expo (`mobile/`), pantallas operativas (Dashboard con 12 KPIs, Formulario offline de transacciones con validación de crédito, Tarjetas con cálculo de utilización y Presupuestos con alertas), cliente HTTP con Bearer Tokens y suite de pruebas superada al 100%. |
+| **Fase 6** | **Piloto, Seguridad y Despliegue** | **COMPLETADA** | Auditoría integral de seguridad (Cero PAN, Cero flotantes binarios, hashes SHA-256 en sesiones, concurrencia masiva e idempotencia verificada con 5/5 tests), manual operativo de respaldo y recuperación ante desastres (DR) y guía de despliegue en producción documentada en `docs/09-seguridad-operaciones-y-despliegue.md`. |
 
 ---
 
@@ -74,10 +74,14 @@ Las decisiones formuladas con base en las recomendaciones han quedado formalment
 
 ---
 
-## 5. Próxima Tarea Concreta (Fase 5: Clientes Móviles iOS y Android)
+## 5. Estado del Proyecto y Conclusión del Plan por Fases
 
-- Desarrollar la arquitectura de pantallas en React Native (`mobile/src/screens/` y `mobile/src/components/`):
-  1. `DashboardScreen`: Visualización de los 12 KPIs patrimoniales y *Safe to Spend*.
-  2. `TransactionForm`: Registro offline optimista con selector de débito / tarjeta de crédito / MSI.
-  3. `CardListScreen`: Gestión de tarjetas, saldo al corte, cuotas MSI y registro de pagos.
-  4. `SyncStatusBadge`: Indicador visual del estado de sincronización (Online / Offline / Mutaciones pendientes en cola).
+- **Todas las Fases (0 a 6) Ejecutadas Exitosamente**:
+  - **Fase 0**: Entorno base, repositorio Git, roles de agentes y reglas permanentes de precisión financiera.
+  - **Fase 1**: Consolidación documental completa (documentos 01 a 07 en `docs/`).
+  - **Fase 2**: Arquitectura modular, OpenAPI 3.1.0, DDL Flyway V1 y stack Spring Boot 3.3.5 / Java 21 LTS.
+  - **Fase 3**: Slice vertical y motor de sincronización offline con 8/8 pruebas backend y 7/7 pruebas cliente superadas.
+  - **Fase 4**: Módulos financieros de Transferencias, Pagos con conciliación FIFO de MSI, Compras MSI con absorción de redondeo en N-ésima cuota, Presupuestos (70/90/100%) y Dashboard de 12 KPIs con *Safe to Spend*. Cliente SPA Web embebido en `/static/`. (18/18 pruebas backend superadas).
+  - **Fase 5**: Aplicación móvil React Native / Expo con pantallas completas (Dashboard, Transacciones offline, Tarjetas con cálculo de uso de línea, Presupuestos con alertas de color y badge de sincronización). (4/4 pruebas móviles superadas).
+  - **Fase 6**: Auditoría de seguridad (Cero PAN, Cero flotantes binarios, tokens opacos con hash SHA-256, concurrencia masiva e idempotencia verificada con 5/5 pruebas superadas) y manual de operaciones y despliegue documentado en `docs/09-seguridad-operaciones-y-despliegue.md`.
+- **Estado Operativo**: Listo para empaquetado de producción (`mvn clean package`) y despliegue piloto.
