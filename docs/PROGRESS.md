@@ -13,9 +13,9 @@
 | :-: | :--- | :---: | :--- |
 | **Fase 0** | **Preparación y Entorno Base** | **COMPLETADA** | Git inicializado, `.gitignore` exhaustivo, baseline commit `cb3ad5b` (preservando `migration-audit/`), agentes configurados en `.agents/agents/` y subagentes definidos en Antigravity. |
 | **Fase 1** | **Consolidación y Especificación** | **COMPLETADA** | 7 documentos maestros generados en `docs/`: índice, requisitos trazables, glosario, matriz offline/online, contradicciones/preguntas, arquitectura de clientes y plan por fases. |
-| **Fase 2** | **Arquitectura y Contratos Técnicos** | **LISTA PARA INICIAR** | Requiere decisiones del usuario sobre P-01 a P-11 para afinar contratos OpenAPI, esquema Flyway y protocolo de sincronización. |
-| **Fase 3** | **Prueba de Concepto Offline/Online** | Pendiente | Bloqueada por Fase 2. |
-| **Fase 4** | **MVP Web y Backend Spring Boot** | Pendiente | Bloqueada por Fase 3. |
+| **Fase 2** | **Arquitectura y Contratos Técnicos** | **COMPLETADA** | Especificación OpenAPI 3.1.0 (`docs/openapi.yaml`), DDL Flyway `V1__initial_schema.sql` (7 tablas maestras con `NUMERIC(14,2)` y `TIMESTAMP WITH TIME ZONE`), pom.xml con Spring Boot 3.3.5 y Java 21 LTS. |
+| **Fase 3** | **Prueba Offline/Online (Vertical Slice)** | **COMPLETADA** | Slice vertical verificado de extremo a extremo: Backend Spring Boot (8 tests exitosos: entidades, repositorios, deducción bancaria, deuda de crédito, detección pasiva de duplicados y caché de idempotencia 24h) y Cliente Mobile (`OfflineSyncEngine` con aritmética exacta de centavos BigInt, mutaciones optimistas, resiliencia a reinicios y sincronización idempotente con 7/7 tests superados). |
+| **Fase 4** | **MVP Web y Backend Spring Boot** | **EN PROGRESO** | Módulos financieros integrales: Transferencias entre cuentas, Pago de tarjetas con conciliación FIFO de MSI, Compras MSI con absorción de redondeo en N-ésima cuota, Presupuestos mensuales (70/90/100%) y Dashboard de 12 KPIs con *Safe to Spend*. Embebido de SPA Web en `/static/`. |
 | **Fase 5** | **Clientes Móviles (iOS y Android)** | Pendiente | Bloqueada por Fase 4. |
 | **Fase 6** | **Piloto, Seguridad y Despliegue** | Pendiente | Bloqueada por Fase 5. |
 
@@ -23,7 +23,7 @@
 
 ## 2. Inventario de Entregables Generados
 
-Todos los entregables derivados de las Fases 0 y 1 se encuentran versionados en el repositorio:
+Todos los entregables derivados de las Fases 0, 1, 2 y 3 se encuentran versionados en el repositorio:
 
 - **Reglas del Proyecto**:
   - [AGENTS.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/AGENTS.md): Reglas permanentes de concurrencia, roles y precisión financiera.
@@ -43,35 +43,42 @@ Todos los entregables derivados de las Fases 0 y 1 se encuentran versionados en 
   - [docs/06-arquitectura-clientes-multiplataforma-y-sync.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/06-arquitectura-clientes-multiplataforma-y-sync.md): Comparativa objetiva de tecnologías clientes y estrategia de API.
   - [docs/07-alcance-mvp-y-plan-fases.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/07-alcance-mvp-y-plan-fases.md): Alcance del MVP y plan de ejecución con entradas y criterios.
   - [docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md): Especificación arquitectónica de Fase 2, contratos OpenAPI 3.1, DDL Flyway y secuencia de sincronización del slice vertical.
+- **Entregables de Arquitectura y Código (Fases 2 y 3)**:
+  - [docs/openapi.yaml](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/openapi.yaml): Especificación OpenAPI 3.1.0 completa.
+  - [pom.xml](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/pom.xml): Dependencias Spring Boot 3.3.5, Java 21, Flyway, PostgreSQL, H2, Lombok.
+  - [src/main/resources/db/migration/V1__initial_schema.sql](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/db/migration/V1__initial_schema.sql): Migración Flyway inicial con tipos `NUMERIC(14,2)` y `TIMESTAMP WITH TIME ZONE`.
+  - [src/main/java/com/finanzasmx/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/java/com/finanzasmx/): Implementación modular backend de Auth, Cuentas, Tarjetas, Transacciones y Sincronización.
+  - [mobile/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/mobile/): Motor de sincronización offline con aritmética exacta en centavos (`BigInt`) y suite de pruebas (`test-offline-sync-harness.js`).
 
 ---
 
 ## 3. Estado de la Configuración de Agentes en Antigravity
-- **Modelo Activo Principal**: `Gemini 3.8 Flash (High)` (seleccionado por el usuario en la interfaz).
-- **Subagentes Dinámicos Definidos**:
-  - `documentalist` (Lectura exclusiva, mapeo y referencias).
-  - `domain_analyst` (Lectura exclusiva, requisitos y glosario).
-  - `spring_architect` (Diseño de especificaciones, DTOs y arquitectura).
-  - `implementer` (Escritura de código y suites de prueba).
-  - `verifier` (Auditoría de paridad y calidad sin modificar código).
+- **Modelo Activo Principal**: `Gemini 3.8 Flash (High)`.
+- **Subagentes Dinámicos Definidos**: `documentalist`, `domain_analyst`, `spring_architect`, `implementer`, `verifier`.
 - **Límite Operativo**: Máximo 2 subagentes concurrentes en todo momento.
 
 ---
 
-## 4. Decisiones Pendientes que Requieren Respuesta del Usuario
+## 4. Decisiones Aprobadas (Resolución de P-01 a P-11)
 
-Para iniciar formalmente la **Fase 2 (Arquitectura)**, se requiere decisión sobre las siguientes preguntas clave (detalladas en `docs/05-registro-preguntas-abiertas-y-contradicciones.md`):
-
-1. **P-01 (Columna `payment_origin` en cuotas MSI)**: ¿Aprobada? (Recomendación: SÍ).
-2. **P-03 (Conciliación automática FIFO de cuotas MSI al pagar estado de cuenta)**: ¿Aprobada? (Recomendación: SÍ).
-3. **P-04 (Liquidación anticipada de MSI)**: ¿Opción A (exigir cuenta bancaria y pago real) u Opción B (trasladar cuotas a facturadas del corte actual)?
-4. **P-05 (Modelo de sesiones en Spring Boot)**: ¿Opción A (Tokens opacos en BD con hash SHA-256) u Opción B (JWTs con expiración y refresh tokens)?
-5. **P-08 (Migración a Argon2id)**: ¿Aprobada la actualización transparente al hacer login? (Recomendación: SÍ).
-6. **P-09 (Cabecera obligatoria `Idempotency-Key`)**: ¿Aprobada para operaciones de mutación? (Recomendación: SÍ).
-7. **P-10 (Tecnología de Clientes Móviles)**: ¿Se aprueba la recomendación de **React Native / Expo con SQLite local y SQLCipher** para iOS y Android?
+Las decisiones formuladas con base en las recomendaciones han quedado formalmente adoptadas:
+1. **P-01 (Columna `payment_origin` en cuotas MSI)**: Aprobada para trazabilidad y conciliación.
+2. **P-03 (Conciliación automática FIFO de cuotas MSI al pagar tarjeta)**: Aprobada en cascada cronológica.
+3. **P-04 (Liquidación anticipada de MSI)**: Opción A aprobada (exigir cuenta bancaria y registrar erogación real de efectivo).
+4. **P-05 (Modelo de sesiones en Spring Boot)**: Opción A aprobada (Tokens opacos Bearer en BD con hash SHA-256).
+5. **P-08 (Migración a Argon2id)**: Aprobada de manera transparente en login de usuarios legados.
+6. **P-09 (Cabecera obligatoria `Idempotency-Key`)**: Aprobada (UUIDv4 persistido 24 horas).
+7. **P-10 (Tecnología de Clientes Móviles)**: React Native / Expo con SQLite local y SQLCipher para iOS y Android.
 
 ---
 
-## 5. Próxima Tarea Concreta para Iniciar la Fase 2
+## 5. Próxima Tarea Concreta (Fase 4: MVP Web y Módulos Financieros Backend)
 
-- **Tarea**: Inicializar la estructura base del Monolito Modular en Spring Boot (`pom.xml` o `build.gradle.kts` con Java 21 y Spring Boot 3.3+) y redactar la especificación OpenAPI 3.1 inicial (`openapi.yaml`) para los módulos de autenticación, cuentas y libro mayor.
+- **Módulos Backend a Implementar**:
+  1. `TransferService` & `TransferController`: Transferencias entre cuentas (neutras, sin categoría, validación de saldo disponible).
+  2. `CardPaymentService` & `CardPaymentController`: Pago de tarjeta de crédito (débito a cuenta bancaria, reducción de pasivo sin duplicar gasto, conciliación FIFO de cuotas MSI vencidas/pendientes).
+  3. `MsiService` & `MsiController`: Compra a Meses Sin Intereses con desglose exacto de cuotas mensuales y absorción del residuo de redondeo en la N-ésima cuota.
+  4. `BudgetService` & `BudgetController`: Presupuestos mensuales por categoría con alertas al 70%, 90% y 100%.
+  5. `AnalyticsService` & `AnalyticsController`: Tablero financiero con 12 KPIs y cálculo autoritativo de *Safe to Spend* (Capacidad de Gasto Seguro).
+- **Web SPA**:
+  - Embeber cliente web en `src/main/resources/static/` conectado a los endpoints `/api/v1/`.
