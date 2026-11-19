@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.OffsetDateTime;
 
 @RestController
-@RequestMapping("/api/v1/sync")
+@RequestMapping({"/api/v1/sync", "/api/sync"})
 @RequiredArgsConstructor
 public class SyncController {
 

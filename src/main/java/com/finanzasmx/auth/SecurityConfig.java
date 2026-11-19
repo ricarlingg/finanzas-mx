@@ -35,9 +35,17 @@ public class SecurityConfig {
             .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
+                    "/",
+                    "/index.html",
+                    "/styles.css",
+                    "/app.js",
+                    "/favicon.ico",
                     "/api/v1/auth/login",
                     "/api/v1/auth/demo-login",
                     "/api/v1/auth/register",
+                    "/api/auth/login",
+                    "/api/auth/demo-login",
+                    "/api/auth/register",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html",

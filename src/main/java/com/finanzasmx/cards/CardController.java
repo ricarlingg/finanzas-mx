@@ -16,11 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/cards")
+@RequestMapping({"/api/v1/cards", "/api/cards"})
 @RequiredArgsConstructor
 public class CardController {
 
     private final CreditCardService creditCardService;
+    private final CardPaymentService cardPaymentService;
 
     @GetMapping
     public ResponseEntity<List<CreditCardResponse>> listCards(@AuthenticationPrincipal UserEntity user) {
@@ -44,5 +45,24 @@ public class CardController {
     ) {
         CreditCardResponse response = creditCardService.getCard(user.getId(), id);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{cardId}/payments")
+    public ResponseEntity<PaymentResponse> executePayment(
+        @AuthenticationPrincipal UserEntity user,
+        @PathVariable String cardId,
+        @Valid @RequestBody CreatePaymentRequest request
+    ) {
+        PaymentResponse response = cardPaymentService.executePayment(user.getId(), cardId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/{cardId}/payments")
+    public ResponseEntity<List<PaymentResponse>> listPayments(
+        @AuthenticationPrincipal UserEntity user,
+        @PathVariable String cardId
+    ) {
+        List<PaymentResponse> payments = cardPaymentService.listPayments(user.getId(), cardId);
+        return ResponseEntity.ok(payments);
     }
 }

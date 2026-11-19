@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/expenses")
+@RequestMapping({"/api/v1/expenses", "/api/expenses"})
 @RequiredArgsConstructor
 public class ExpenseController {
 

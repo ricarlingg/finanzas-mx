@@ -28,4 +28,17 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
         @Param("startDate") LocalDate startDate,
         @Param("endDate") LocalDate endDate
     );
+
+    List<TransactionEntity> findByUserIdAndCategoryIdAndDateBetween(
+        String userId,
+        String categoryId,
+        LocalDate startDate,
+        LocalDate endDate
+    );
+
+    List<TransactionEntity> findByUserIdAndDateBetween(
+        String userId,
+        LocalDate startDate,
+        LocalDate endDate
+    );
 }
