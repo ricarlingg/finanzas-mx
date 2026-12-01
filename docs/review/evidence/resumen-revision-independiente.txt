@@ -1,0 +1,150 @@
+================================================================================
+RESUMEN DE REVISIÓN INDEPENDIENTE Y PAQUETE DE CIERRE — FINANZAS MX
+================================================================================
+Fecha de revisión: 2026-12-01
+Repositorio de referencia: https://github.com/ricarlingg/finanzas-mx
+
+--------------------------------------------------------------------------------
+1. RAMA, COMMIT Y ESTADO DE CAMBIOS LOCALES AL INICIO DE LA AUDITORÍA
+--------------------------------------------------------------------------------
+- Repositorio: https://github.com/ricarlingg/finanzas-mx (origin: https://github.com/ricarlingg/finanzas-mx.git)
+- Rama: main (sincronizada con origin/main)
+- Commit completo revisado (código y docs base): aebc93e18e30bd8a1795b3914706f8b359bc044d (aebc93e - chore: integrate initial GitHub README.md, 2026-12-01 16:59:32 -0600)
+- Último commit de código funcional: 14e0837230a2b9768461e70cc288c13428c779b8 (14e0837, 2026-11-19 13:36:13 -0600)
+- Integridad: El código fuente, configuración, pruebas existentes y migration-audit/ no fueron modificados respecto a aebc93e.
+
+--------------------------------------------------------------------------------
+2. DOCUMENTOS Y EVIDENCIAS GENERADAS EN docs/review/
+--------------------------------------------------------------------------------
+- docs/review/README.md
+  Versión revisada, herramientas, entornos disponibles e índice del paquete.
+- docs/review/closure-summary.md
+  Evaluación fase por fase (Fase 0 + Fases 1 a 6), criterios, evidencias y dictamen.
+- docs/review/requirements-traceability.md
+  Índice documental, decisiones P-01..P-11 y matriz requisito -> implementación -> prueba -> resultado.
+- docs/review/test-evidence.md
+  Inventario de ejecuciones, historial y cobertura por bloque técnico.
+- docs/review/reproduction-guide.md
+  Instrucciones seguras y reproducibles sin secretos.
+- docs/review/known-issues.md
+  Defectos (KI-01 a KI-09), pasos de reproducción y brechas por entorno.
+- docs/review/evidence/:
+  - docs/review/evidence/mvn-test-output.txt
+  - docs/review/evidence/surefire-reports/*.txt
+  - docs/review/evidence/mvn-package-output.txt
+  - docs/review/evidence/mobile-offline-sync-output.txt
+  - docs/review/evidence/mobile-suite-output.txt
+  - docs/review/evidence/security-concurrency-output.txt
+  - docs/review/evidence/local-http-smoke-test.txt
+  - docs/review/evidence/local-http-sync-and-mvp-smoke.txt
+  - docs/review/evidence/resumen-revision-independiente.txt (este archivo)
+
+--------------------------------------------------------------------------------
+3. RESUMEN DEL ESTADO DE CADA FASE
+--------------------------------------------------------------------------------
+(Nota: docs/PROGRESS.md declara todas las fases como COMPLETADA; la inspección
+directa de código, contratos y ejecuciones acredita el siguiente estado real:)
+
+- Fase 0 — Preparación y Entorno Base: VERIFICADA
+  Git, .gitignore, baseline cb3ad5b, migration-audit/ intacta, AGENTS.md y .agents/agents/.
+
+- Fase 1 — Consolidación y Especificación: VERIFICADA
+  8 documentos derivados completos y trazables en docs/ (01 a 07 + PROGRESS.md).
+
+- Fase 2 — Diseño de Arquitectura: PARCIALMENTE VERIFICADA
+  pom.xml, V1__initial_schema.sql y openapi.yaml existen y Flyway/JPA validan en H2;
+  no probado en PostgreSQL 16 (12 tablas actuales vs 21 previstas) y openapi.yaml
+  diverge de los controladores implementados.
+
+- Fase 3 — Prueba Offline/Online: PARCIALMENTE VERIFICADA
+  Backend (/expenses, /sync/batch, /sync/pull) funciona en H2 e idempotencia básica;
+  cliente JS (mobile/src/services/offlineSyncEngine.js) es simulación en RAM (Map/Array),
+  sin expo-sqlite/SQLCipher ni prueba móvil real.
+
+- Fase 4 — MVP Web y Backend Spring Boot: PARCIALMENTE VERIFICADA
+  Servicios núcleo (transfers, msi, cards/payments, budgets, analytics) compilan, pasan
+  pruebas unitarias y smoke test H2; pero Web SPA embebida falla tras login (HTTP 500)
+  y faltan módulos clave del MVP (categories x46, nóminas, fechas de corte, Argon2id,
+  exports y paridad contra Python).
+
+- Fase 5 — Clientes iOS y Android: NO VERIFICADA
+  Sin mobile/node_modules, tsconfig.json ni app.json; pantallas .tsx con mocks
+  desconectados; sin expo-sqlite/SQLCipher; cero compilación o ejecución en iOS/Android.
+
+- Fase 6 — Piloto, Seguridad y Despliegue: NO VERIFICADA
+  Solo existe guía documental (docs/09) y auditoría estática/en memoria; Actuator no
+  existe en pom.xml, sin pruebas de carga (< 250 ms), sin DR probado en PostgreSQL y
+  sin piloto real con usuarios.
+
+--------------------------------------------------------------------------------
+4. PRUEBAS EJECUTADAS Y RESULTADOS (2026-12-01)
+--------------------------------------------------------------------------------
+Todas ejecutadas con datos ficticios sobre perfil test/local (H2 en memoria) o Node.js local:
+
+1. mvn test:
+   18/18 aprobadas (1 arranque Spring Boot + Flyway V1/V2 en H2 + 17 unitarias Mockito;
+   sin controlador HTTP ni PostgreSQL real).
+2. mvn -DskipTests package:
+   Éxito (target/finanzas-mx-backend-0.0.1-SNAPSHOT.jar, 58 MB).
+3. node mobile/test-offline-sync-harness.js:
+   7/7 aprobadas (simulación en memoria Map/Array y callback mock).
+4. node mobile/test-mobile-suite.js:
+   4/4 aprobadas (solo MobileApiClient getters/setters y helpers JS inline; no prueba .tsx).
+5. node tests/test-concurrency-and-security.js:
+   5/5 aprobadas (análisis estático SQL/Java + concurrencia x50 simulada en Map JS).
+6. Smoke tests HTTP sobre JAR + H2 (local-http-smoke-test.txt y local-http-sync-and-mvp-smoke.txt):
+   Acreditaron register, demo-login, aislamiento multiusuario (404), idempotencia en
+   /expenses y /sync/batch (con client_id), transfers, msi/purchases, cards/{id}/payments FIFO,
+   analytics/dashboard y logout -> 401; evidenciaron fallos reales en /api/categories (500),
+   /api/dashboard (500), /actuator/health (401) y payload de MobileApiClient.syncBatch (400).
+
+--------------------------------------------------------------------------------
+5. DEFECTOS CRÍTICOS O IMPORTANTES (docs/review/known-issues.md)
+--------------------------------------------------------------------------------
+- KI-01 (Crítica): Web SPA en src/main/resources/static/app.js es copia directa de Python
+  y llama rutas inexistentes (/api/categories, /api/dashboard, /api/cards/pay, /api/msi, etc.),
+  recibiendo HTTP 500 tras login, además de discrepancias camelCase/números vs snake_case/strings
+  y formato de error data.error vs ProblemDetail.
+- KI-04 (Crítica): Cliente móvil mobile/ sin dependencias instaladas ni persistencia real
+  expo-sqlite/SQLCipher, pantallas con mocks desconectados, y MobileApiClient.syncBatch omite
+  client_id (rechazado con HTTP 400).
+- KI-02 (Alta): GlobalExceptionHandler convierte rutas no encontradas (NoResourceFoundException)
+  y JSON/UUID inválidos en HTTP 500 exponiendo ex.getMessage().
+- KI-03 (Alta): MsiService asigna payment_origin = "historical_default" a cuotas futuras nuevas
+  (en lugar de "unpaid") y omite la regla auto_mark_past_paid (REQ-MSI-02).
+- KI-05 (Alta): Idempotency-Key se ignora en TransferController, MsiController y
+  CardController.executePayment; TransferService, CardPaymentService y MsiService no usan
+  @Lock(PESSIMISTIC_WRITE).
+- KI-06 (Alta): AuthService.register() no siembra las 46 categorías (REQ-AUTH-01) y no existe
+  CategoryController.
+- KI-07 (Media-Alta): docs/09 documenta /actuator/health y /actuator/metrics sin que
+  spring-boot-starter-actuator esté en pom.xml; docs/openapi.yaml difiere de rutas
+  implementadas; AuthService usa TTL de 30 días en vez de 7 días (REQ-AUTH-02).
+- KI-08 (Media): SyncService.processBatch en una sola transacción conlleva riesgo de
+  rollback total ante fallos JPA; faltan conflictos (P-11) y tombstones.
+- KI-09 (Media): Falta rechazo explícito de campos desconocidos cvv/nip en Jackson y prueba
+  de token expirado.
+
+--------------------------------------------------------------------------------
+6. PLATAFORMAS Y ESCENARIOS SIN VERIFICAR (NO VERIFICADO)
+--------------------------------------------------------------------------------
+- PostgreSQL 16+ real y Testcontainers (migraciones V1/V2, FOR UPDATE, pg_dump/pg_restore).
+- iOS (compilación, simulador y dispositivo físico; expo-sqlite, SQLCipher, Keychain).
+- Android (compilación, emulador y dispositivo físico; expo-sqlite, SQLCipher, Keystore).
+- Flujos completos en navegador Web SPA (Playwright/Selenium).
+- Pruebas HTTP de concurrencia real, carga/rendimiento (< 250 ms), migración/paridad contra
+  Python, conflictos multi-dispositivo (P-11), tombstones, Argon2id (P-08), nóminas
+  (P-02/REQ-INC-01) y piloto con usuarios reales.
+
+--------------------------------------------------------------------------------
+7. REQUISITOS PARA COMPLETAR LA REVISIÓN INDEPENDIENTE
+--------------------------------------------------------------------------------
+1. Acceso a instancia PostgreSQL 16+ (o habilitar Testcontainers/Docker para pruebas de
+   integración) y ejecutar pg_dump/pg_restore.
+2. Entorno Android (Android SDK / emulador / adb) y entorno iOS (macOS + Xcode / simulador),
+   junto con instalación de dependencias npm e integración real de expo-sqlite/SQLCipher en mobile/.
+3. Corrección previa de la incompatibilidad entre src/main/resources/static/app.js y el
+   backend (o actualización de contratos) seguida de pruebas E2E en navegador real.
+4. Suite de integración HTTP (@WebMvcTest/MockMvc o TestRestTemplate), pruebas de carga reales
+   sobre /api/v1/sync/batch y evidencia formal de ejecución piloto.
+================================================================================

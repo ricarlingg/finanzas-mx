@@ -1,0 +1,31 @@
+=== SMOKE TEST HTTP SYNC Y MODULOS MVP (Perfil: local / H2 / Puerto: 18092) ===
+Fecha: 2026-12-01T17:14:38-06:00
+
+[1] POST /api/v1/auth/demo-login
+{"token":"[REDACTED]","expires_at":"2026-12-31T17:14:38.743360909-06:00","user":{"id":"usr_demo_4f1473da27ca465","name":"Usuario Demo Finanzas MX","email":"demo@finanzasmx.com","currency":"MXN","created_at":"2026-12-01T17:14:38.728535557-06:00"}}
+HTTP 200
+[2] Crear 2 cuentas y 1 tarjeta para pruebas
+ACC1=acc_7aa7265c8d064cb786c3 ACC2=acc_75d262e48c2348a4aaab CRD1=crd_395c3b6c647947069eb4
+[3a] POST /api/v1/sync/batch con payload tipo MobileApiClient (sin client_id -> HTTP 400)
+{"type":"https://api.finanzasmx.com/errors/validation","title":"Validación Fallida","status":400,"detail":"Error de validación en la petición","instance":"/api/v1/sync/batch","timestamp":"2026-12-01T17:14:38.933404377-06:00","errors":{"clientId":"client_id es obligatorio"}}
+HTTP 400
+[3b] POST /api/v1/sync/batch con client_id (CREATE + IDEMPOTENT_REPLAY)
+{"processed_at":"2026-12-01T17:14:38.948232916-06:00","server_timestamp":"2026-12-01T17:14:38.948232916-06:00","results":[{"mutation_id":"11111111-1111-4111-8111-111111111111","status":"APPLIED","temporary_id":"tx_loc_99","canonical_id":"tx_36ba5767a6b64bcb8378"}]}
+HTTP 200
+{"processed_at":"2026-12-01T17:14:38.981350622-06:00","server_timestamp":"2026-12-01T17:14:38.981350622-06:00","results":[{"mutation_id":"11111111-1111-4111-8111-111111111111","status":"IDEMPOTENT_REPLAY"}]}
+HTTP 200
+[4] GET /api/v1/sync/pull
+{"server_timestamp":"2026-12-01T17:14:38.992515662-06:00","accounts":[{"id":"acc_7aa7265c8d064cb786c3","name":"Nomina","account_type":"nomina","current_balance":"9750.00","status":"active","created_at":"2026-12-01T17:14:38.838498-06:00"},{"id":"acc_75d262e48c2348a4aaab","name":"Ahorro","account_type":"ahorro","current_balance":"1000.00","status":"active","created_at":"2026-12-01T17:14:38.857204-06:00"}],"cards":[{"id":"crd_395c3b6c647947069eb4","bank":"BanTest","name":"Plat Test","last_four":"4321","credit_limit":"15000.00","current_balance":"0.00","available_credit":"15000.00","cut_day":10,"status":"active","created_at":"2026-12-01T17:14:38.88586-06:00"}],"categories":[],"transactions":[{"id":"tx_36ba5767a6b64bcb8378","user_id":"usr_demo_4f1473da27ca465","account_id":"acc_7aa7265c8d064cb786c3","type":"expense","amount":"250.00","description":"Sync Offline","merchant":"","payment_method":"debito","date":"2026-12-01","status":"completed","created_at":"2026-12-01T17:14:38.962155-06:00"}],"tombstones":[]}
+HTTP 200
+[5] POST /api/v1/transfers (transferencia 500.00 MXN de ACC1 a ACC2)
+{"id":"trf_1168946788384ffb9c46fe5e","fromAccountId":"acc_7aa7265c8d064cb786c3","toAccountId":"acc_75d262e48c2348a4aaab","amount":500.00,"transferDate":"2026-12-01","notes":"Prueba","status":"completed","fromAccountBalance":9250.00,"toAccountBalance":1500.00,"createdAt":"2026-12-01T17:14:39.023713265-06:00"}
+HTTP 201
+[6] POST /api/v1/msi/purchases (100.00 MXN a 3 MSI)
+{"id":"msi_74a3e77566c64ba2a8670dfa","cardId":"crd_395c3b6c647947069eb4","name":"Compra MSI","merchant":"","totalAmount":100.00,"purchaseDate":"2026-12-01","totalMonths":3,"firstInstallmentDate":"2027-01-10","status":"active","installments":[{"id":"msii_ecc6117ebab6413ca2cf8478","msiPurchaseId":"msi_74a3e77566c64ba2a8670dfa","cardId":"crd_395c3b6c647947069eb4","installmentNumber":1,"totalInstallments":3,"amount":33.33,"estimatedDate":"2027-01-10","paymentOrigin":"historical_default","status":"futura","notes":"Cuota 1 de 3","createdAt":"2026-12-01T17:14:39.045724158-06:00"},{"id":"msii_9f5cfa852a6b4178ab1bceb2","msiPurchaseId":"msi_74a3e77566c64ba2a8670dfa","cardId":"crd_395c3b6c647947069eb4","installmentNumber":2,"totalInstallments":3,"amount":33.33,"estimatedDate":"2027-02-10","paymentOrigin":"historical_default","status":"futura","notes":"Cuota 2 de 3","createdAt":"2026-12-01T17:14:39.045768887-06:00"},{"id":"msii_c558d29190a2404f848f078a","msiPurchaseId":"msi_74a3e77566c64ba2a8670dfa","cardId":"crd_395c3b6c647947069eb4","installmentNumber":3,"totalInstallments":3,"amount":33.34,"estimatedDate":"2027-03-10","paymentOrigin":"historical_default","status":"futura","notes":"Cuota 3 de 3","createdAt":"2026-12-01T17:14:39.045792181-06:00"}],"remainingDebt":100.00,"createdAt":"2026-12-01T17:14:39.044011444-06:00"}
+HTTP 201
+[7] POST /api/v1/cards/crd_395c3b6c647947069eb4/payments (66.66 MXN -> debe conciliar 2 cuotas FIFO)
+{"id":"pay_3674f2c882904b409656e01b","fromAccountId":"acc_7aa7265c8d064cb786c3","cardId":"crd_395c3b6c647947069eb4","amount":66.66,"paymentDate":"2026-12-01","allocationType":"saldo_actual","status":"completed","updatedAccountBalance":9183.34,"updatedCardDebt":33.34,"updatedAvailableCredit":14966.66,"reconciledMsiInstallmentsCount":2,"createdAt":"2026-12-01T17:14:39.068998303-06:00"}
+HTTP 201
+[8] POST /api/v1/cards (intentar last_four de 16 digitos -> esperado 400)
+{"type":"https://api.finanzasmx.com/errors/validation","title":"Validación Fallida","status":400,"detail":"Error de validación en la petición","instance":"/api/v1/cards","timestamp":"2026-12-01T17:14:39.094556497-06:00","errors":{"lastFour":"Solo se permiten los últimos 4 dígitos. Prohibido almacenar PAN o CVV"}}
+HTTP 400
