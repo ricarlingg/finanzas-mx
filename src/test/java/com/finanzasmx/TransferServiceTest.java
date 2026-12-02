@@ -59,8 +59,8 @@ class TransferServiceTest {
     @Test
     @DisplayName("REQ-02 / RN-04: Transferencia exitosa debita origen y abona destino con precisión exacta")
     void testSuccessfulTransfer() {
-        when(accountRepository.findByIdAndUserId("acc_chk", userId)).thenReturn(Optional.of(checkingAccount));
-        when(accountRepository.findByIdAndUserId("acc_sav", userId)).thenReturn(Optional.of(savingsAccount));
+        when(accountRepository.findByIdAndUserIdForUpdate("acc_chk", userId)).thenReturn(Optional.of(checkingAccount));
+        when(accountRepository.findByIdAndUserIdForUpdate("acc_sav", userId)).thenReturn(Optional.of(savingsAccount));
         when(transferRepository.save(any(TransferEntity.class))).thenAnswer(i -> i.getArgument(0));
 
         CreateTransferRequest req = new CreateTransferRequest();
@@ -76,6 +76,7 @@ class TransferServiceTest {
         assertEquals(new BigDecimal("3500.50"), response.getAmount());
         assertEquals(new BigDecimal("6499.50"), checkingAccount.getCurrentBalance()); // 10000.00 - 3500.50
         assertEquals(new BigDecimal("5500.50"), savingsAccount.getCurrentBalance());  // 2000.00 + 3500.50
+        assertFalse(response.isLowBalanceAlert());
 
         verify(accountRepository, times(1)).save(checkingAccount);
         verify(accountRepository, times(1)).save(savingsAccount);
@@ -94,17 +95,22 @@ class TransferServiceTest {
     }
 
     @Test
-    @DisplayName("REQ-02: Rechaza transferencia si el saldo de origen es insuficiente")
-    void testTransferInsufficientBalance() {
-        when(accountRepository.findByIdAndUserId("acc_chk", userId)).thenReturn(Optional.of(checkingAccount));
-        when(accountRepository.findByIdAndUserId("acc_sav", userId)).thenReturn(Optional.of(savingsAccount));
+    @DisplayName("REQ-02 / REM-10: Permite sobregiro en transferencia emitiendo alerta de saldo bajo (< $500.00)")
+    void testTransferOverdraftAllowedWithLowBalanceAlert() {
+        when(accountRepository.findByIdAndUserIdForUpdate("acc_chk", userId)).thenReturn(Optional.of(checkingAccount));
+        when(accountRepository.findByIdAndUserIdForUpdate("acc_sav", userId)).thenReturn(Optional.of(savingsAccount));
+        when(transferRepository.save(any(TransferEntity.class))).thenAnswer(i -> i.getArgument(0));
 
         CreateTransferRequest req = new CreateTransferRequest();
         req.setFromAccountId("acc_chk");
         req.setToAccountId("acc_sav");
-        req.setAmount(new BigDecimal("15000.00")); // Saldo es 10000.00
+        req.setAmount(new BigDecimal("15000.00")); // Saldo era 10000.00 -> queda -5000.00
         req.setDate(LocalDate.now());
 
-        assertThrows(BusinessException.class, () -> transferService.executeTransfer(userId, req));
+        TransferResponse response = transferService.executeTransfer(userId, req);
+
+        assertEquals(new BigDecimal("-5000.00"), response.getFromAccountBalance());
+        assertEquals(new BigDecimal("17000.00"), response.getToAccountBalance());
+        assertTrue(response.isLowBalanceAlert());
     }
 }

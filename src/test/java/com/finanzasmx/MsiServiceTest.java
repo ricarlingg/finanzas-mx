@@ -1,7 +1,11 @@
 package com.finanzasmx;
 
+import com.finanzasmx.accounts.AccountEntity;
+import com.finanzasmx.accounts.AccountRepository;
 import com.finanzasmx.cards.CreditCardEntity;
 import com.finanzasmx.cards.CreditCardRepository;
+import com.finanzasmx.cards.PaymentEntity;
+import com.finanzasmx.cards.PaymentRepository;
 import com.finanzasmx.common.BusinessException;
 import com.finanzasmx.msi.*;
 import com.finanzasmx.transactions.TransactionRepository;
@@ -9,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,6 +39,12 @@ class MsiServiceTest {
     private CreditCardRepository creditCardRepository;
 
     @Mock
+    private AccountRepository accountRepository;
+
+    @Mock
+    private PaymentRepository paymentRepository;
+
+    @Mock
     private TransactionRepository transactionRepository;
 
     @InjectMocks
@@ -58,16 +67,17 @@ class MsiServiceTest {
     @Test
     @DisplayName("REQ-03 / RN-02: Absorción de residuo en la N-ésima cuota para compra de $100.00 a 3 meses")
     void testMsiInstallmentsExactCentAbsorption3Months() {
-        when(creditCardRepository.findByIdAndUserId("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
+        when(creditCardRepository.findByIdAndUserIdForUpdate("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
         when(msiPurchaseRepository.save(any(MsiPurchaseEntity.class))).thenAnswer(i -> i.getArgument(0));
 
+        LocalDate futureStart = LocalDate.now().plusMonths(1);
         CreateMsiPurchaseRequest req = new CreateMsiPurchaseRequest();
         req.setCardId("crd_plat");
         req.setName("Electrodoméstico");
         req.setTotalAmount(new BigDecimal("100.00"));
         req.setTotalMonths(3);
-        req.setPurchaseDate(LocalDate.of(2026, 11, 19));
-        req.setFirstInstallmentDate(LocalDate.of(2026, 12, 10));
+        req.setPurchaseDate(LocalDate.now());
+        req.setFirstInstallmentDate(futureStart);
 
         MsiPurchaseResponse response = msiService.createMsiPurchase(userId, req);
 
@@ -75,8 +85,9 @@ class MsiServiceTest {
         assertEquals(new BigDecimal("100.00"), response.getTotalAmount());
         assertEquals(3, response.getInstallments().size());
 
-        // Cuota 1: 33.33, Cuota 2: 33.33, Cuota 3 (última): 33.34
+        // Cuota 1: 33.33, Cuota 2: 33.33, Cuota 3 (última): 33.34, todas 'unpaid'
         assertEquals(new BigDecimal("33.33"), response.getInstallments().get(0).getAmount());
+        assertEquals("unpaid", response.getInstallments().get(0).getPaymentOrigin());
         assertEquals(new BigDecimal("33.33"), response.getInstallments().get(1).getAmount());
         assertEquals(new BigDecimal("33.34"), response.getInstallments().get(2).getAmount());
 
@@ -94,16 +105,17 @@ class MsiServiceTest {
     @Test
     @DisplayName("REQ-03 / RN-02: Absorción de residuo para compra de $1,000.00 a 6 meses")
     void testMsiInstallmentsExactCentAbsorption6Months() {
-        when(creditCardRepository.findByIdAndUserId("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
+        when(creditCardRepository.findByIdAndUserIdForUpdate("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
         when(msiPurchaseRepository.save(any(MsiPurchaseEntity.class))).thenAnswer(i -> i.getArgument(0));
 
+        LocalDate futureStart = LocalDate.now().plusMonths(1);
         CreateMsiPurchaseRequest req = new CreateMsiPurchaseRequest();
         req.setCardId("crd_plat");
         req.setName("Laptop");
         req.setTotalAmount(new BigDecimal("1000.00"));
         req.setTotalMonths(6);
-        req.setPurchaseDate(LocalDate.of(2026, 11, 19));
-        req.setFirstInstallmentDate(LocalDate.of(2026, 12, 10));
+        req.setPurchaseDate(LocalDate.now());
+        req.setFirstInstallmentDate(futureStart);
 
         MsiPurchaseResponse response = msiService.createMsiPurchase(userId, req);
 
@@ -123,9 +135,92 @@ class MsiServiceTest {
     }
 
     @Test
+    @DisplayName("REQ-03 / RN-MSI-03 / P-01: Cuotas pasadas en compra retroactiva se marcan 'pagada' con payment_origin='historical_default'")
+    void testRetroactiveMsiAutoMarksPastInstallmentsPaid() {
+        when(creditCardRepository.findByIdAndUserIdForUpdate("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
+        when(msiPurchaseRepository.save(any(MsiPurchaseEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        LocalDate twoMonthsAgo = LocalDate.now().minusMonths(2);
+        CreateMsiPurchaseRequest req = new CreateMsiPurchaseRequest();
+        req.setCardId("crd_plat");
+        req.setName("Refrigerador retroactivo");
+        req.setTotalAmount(new BigDecimal("3000.00"));
+        req.setTotalMonths(3);
+        req.setPurchaseDate(twoMonthsAgo.minusDays(5));
+        req.setFirstInstallmentDate(twoMonthsAgo);
+        req.setAutoMarkPastPaid(true);
+
+        MsiPurchaseResponse response = msiService.createMsiPurchase(userId, req);
+
+        assertEquals("pagada", response.getInstallments().get(0).getStatus());
+        assertEquals("historical_default", response.getInstallments().get(0).getPaymentOrigin());
+        assertEquals("pagada", response.getInstallments().get(1).getStatus());
+        assertEquals("historical_default", response.getInstallments().get(1).getPaymentOrigin());
+        assertEquals("futura", response.getInstallments().get(2).getStatus());
+        assertEquals("unpaid", response.getInstallments().get(2).getPaymentOrigin());
+        // Solo la 3ra cuota ($1000.00) queda viva en deuda de tarjeta
+        assertEquals(new BigDecimal("1000.00"), response.getRemainingDebt());
+        assertEquals(new BigDecimal("11000.00"), platinumCard.getCurrentBalance());
+    }
+
+    @Test
+    @DisplayName("REQ-03 / P-04 Opción A: Liquidación anticipada debita cuenta real, marca 'early_settlement' y liga payment_id")
+    void testEarlyPayoffDebitsAccountAndSettlesInstallments() {
+        MsiPurchaseEntity purchase = MsiPurchaseEntity.builder()
+                .id("msi_early_1")
+                .userId(userId)
+                .cardId("crd_plat")
+                .name("Celular")
+                .totalAmount(new BigDecimal("3000.00"))
+                .status("active")
+                .build();
+
+        MsiInstallmentEntity i1 = MsiInstallmentEntity.builder()
+                .id("msii_1").userId(userId).msiPurchaseId("msi_early_1").cardId("crd_plat")
+                .installmentNumber(1).totalInstallments(3).amount(new BigDecimal("1000.00"))
+                .status("pagada").paymentOrigin("historical_default").build();
+        MsiInstallmentEntity i2 = MsiInstallmentEntity.builder()
+                .id("msii_2").userId(userId).msiPurchaseId("msi_early_1").cardId("crd_plat")
+                .installmentNumber(2).totalInstallments(3).amount(new BigDecimal("1000.00"))
+                .status("futura").paymentOrigin("unpaid").build();
+        MsiInstallmentEntity i3 = MsiInstallmentEntity.builder()
+                .id("msii_3").userId(userId).msiPurchaseId("msi_early_1").cardId("crd_plat")
+                .installmentNumber(3).totalInstallments(3).amount(new BigDecimal("1000.00"))
+                .status("futura").paymentOrigin("unpaid").build();
+
+        AccountEntity account = AccountEntity.builder()
+                .id("acc_nom").userId(userId).name("Nómina").accountType("nomina")
+                .currentBalance(new BigDecimal("5000.00")).status("active").build();
+
+        platinumCard.setCurrentBalance(new BigDecimal("2000.00"));
+
+        when(msiPurchaseRepository.findByIdAndUserId("msi_early_1", userId)).thenReturn(Optional.of(purchase));
+        when(msiInstallmentRepository.findByMsiPurchaseIdOrderByInstallmentNumberAsc("msi_early_1"))
+                .thenReturn(List.of(i1, i2, i3));
+        when(accountRepository.findByIdAndUserIdForUpdate("acc_nom", userId)).thenReturn(Optional.of(account));
+        when(creditCardRepository.findByIdAndUserIdForUpdate("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
+        when(paymentRepository.save(any(PaymentEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        EarlyPayoffMsiRequest req = new EarlyPayoffMsiRequest();
+        req.setFromAccountId("acc_nom");
+        req.setPaymentDate(LocalDate.now());
+
+        MsiPurchaseResponse resp = msiService.earlyPayoff(userId, "msi_early_1", req);
+
+        assertEquals("completed", resp.getStatus());
+        assertEquals(new BigDecimal("0.00"), resp.getRemainingDebt());
+        assertEquals(new BigDecimal("3000.00"), account.getCurrentBalance());
+        assertEquals(new BigDecimal("0.00"), platinumCard.getCurrentBalance());
+        assertEquals("early_settlement", i2.getPaymentOrigin());
+        assertNotNull(i2.getPaymentId());
+        assertEquals("early_settlement", i3.getPaymentOrigin());
+        assertEquals(i2.getPaymentId(), i3.getPaymentId());
+    }
+
+    @Test
     @DisplayName("REQ-03: Rechaza compra MSI si el importe excede la línea de crédito disponible")
     void testMsiExceedsCreditLimit() {
-        when(creditCardRepository.findByIdAndUserId("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
+        when(creditCardRepository.findByIdAndUserIdForUpdate("crd_plat", userId)).thenReturn(Optional.of(platinumCard));
 
         CreateMsiPurchaseRequest req = new CreateMsiPurchaseRequest();
         req.setCardId("crd_plat");

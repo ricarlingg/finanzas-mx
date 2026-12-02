@@ -1,5 +1,6 @@
 package com.finanzasmx.planning;
 
+import com.finanzasmx.common.MoneyDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -17,9 +18,13 @@ public class BudgetResponse {
     private String name;
     private String categoryId;
     private String categoryName;
+    @MoneyDecimal
     private BigDecimal limitAmount;
+    @MoneyDecimal
     private BigDecimal spentAmount;
+    @MoneyDecimal
     private BigDecimal remainingAmount;
+    @MoneyDecimal
     private BigDecimal percentageSpent;
     private String alertLevel; // 'normal', 'warning_70', 'warning_90', 'exceeded'
     private String monthYear;

@@ -1,6 +1,7 @@
 package com.finanzasmx.accounts;
 
 import com.finanzasmx.auth.UserEntity;
+import com.finanzasmx.sync.IdempotentExecutionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -11,6 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping({"/api/v1/transfers", "/api/transfers", "/api/accounts/transfer"})
@@ -19,15 +21,24 @@ import java.util.List;
 public class TransferController {
 
     private final TransferService transferService;
+    private final IdempotentExecutionService idempotentExecutionService;
 
     @PostMapping
     @Operation(summary = "Ejecutar transferencia", description = "Transfiere fondos de una cuenta propia a otra sin alterar el presupuesto de gasto")
-    public ResponseEntity<TransferResponse> executeTransfer(
+    public ResponseEntity<?> executeTransfer(
             @AuthenticationPrincipal UserEntity user,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "Idempotency-Key", required = false) String rawIdempotencyKey,
             @Valid @RequestBody CreateTransferRequest request) {
-        TransferResponse response = transferService.executeTransfer(user.getId(), request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        UUID idempotencyKey = idempotentExecutionService.parseIdempotencyKey(rawIdempotencyKey);
+        String requestHash = idempotentExecutionService.computeRequestHash("POST", "/api/v1/transfers", request);
+        return idempotentExecutionService.executeHttp(
+            user.getId(),
+            "/api/v1/transfers",
+            idempotencyKey,
+            requestHash,
+            HttpStatus.CREATED,
+            () -> transferService.executeTransfer(user.getId(), request)
+        );
     }
 
     @GetMapping

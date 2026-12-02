@@ -1,5 +1,6 @@
 package com.finanzasmx.msi;
 
+import com.finanzasmx.common.MoneyDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,12 +21,14 @@ public class MsiPurchaseResponse {
     private String categoryId;
     private String name;
     private String merchant;
+    @MoneyDecimal
     private BigDecimal totalAmount;
     private LocalDate purchaseDate;
     private Integer totalMonths;
     private LocalDate firstInstallmentDate;
     private String status;
     private List<MsiInstallmentResponse> installments;
+    @MoneyDecimal
     private BigDecimal remainingDebt;
     private OffsetDateTime createdAt;
 

@@ -25,14 +25,53 @@ public class CreditCardService {
             .toList();
     }
 
+    private static final java.util.regex.Pattern EMBEDDED_PAN_PATTERN =
+        java.util.regex.Pattern.compile(".*(?:\\d[\\s-]?){15,16}.*");
+
     @Transactional
     public CreditCardResponse createCard(String userId, CreateCreditCardRequest request) {
+        if (request.extraFields() != null && !request.extraFields().isEmpty()) {
+            for (String key : request.extraFields().keySet()) {
+                String lower = key.toLowerCase();
+                if (lower.equals("cvv") || lower.equals("cvc") || lower.equals("nip") || lower.equals("pin")
+                    || lower.equals("pan") || lower.equals("card_number") || lower.equals("numero_tarjeta")
+                    || lower.equals("bank_password") || lower.equals("security_code")) {
+                    throw new BusinessException(
+                        "Por seguridad bancaria (RN-CRD-04) no se permite enviar ni almacenar el campo '" + key + "'",
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "FIN_SEC_CRD_004"
+                    );
+                }
+            }
+            throw new BusinessException(
+                "Campos no permitidos en creación de tarjeta: " + String.join(", ", request.extraFields().keySet()),
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "FIN_REQ_UNKNOWN_FIELD"
+            );
+        }
         if (request.lastFour() != null && request.lastFour().length() > 4) {
-            throw new BusinessException("Violación de seguridad bancaria RN-CRD-04: Prohibido almacenar PAN (>4 dígitos)");
+            throw new BusinessException(
+                "Violación de seguridad bancaria RN-CRD-04: Prohibido almacenar PAN (>4 dígitos)",
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "FIN_SEC_CRD_004"
+            );
+        }
+        if (containsEmbeddedPan(request.bank()) || containsEmbeddedPan(request.name()) || containsEmbeddedPan(request.lastFour())) {
+            throw new BusinessException(
+                "Violación de seguridad bancaria RN-CRD-04: Detectado posible número de tarjeta completo (PAN)",
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "FIN_SEC_CRD_004"
+            );
         }
 
         BigDecimal creditLimit = MoneyUtils.parse(request.creditLimit());
+        if (creditLimit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("El límite de crédito debe ser mayor a cero");
+        }
         BigDecimal initialBalance = MoneyUtils.parse(request.initialBalance());
+        if (initialBalance.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("El saldo inicial de la tarjeta no puede ser negativo");
+        }
         String cardId = "crd_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
 
         CreditCardEntity card = CreditCardEntity.builder()
@@ -50,6 +89,10 @@ public class CreditCardService {
 
         creditCardRepository.save(card);
         return CreditCardResponse.fromEntity(card);
+    }
+
+    private boolean containsEmbeddedPan(String text) {
+        return text != null && EMBEDDED_PAN_PATTERN.matcher(text).matches();
     }
 
     @Transactional(readOnly = true)

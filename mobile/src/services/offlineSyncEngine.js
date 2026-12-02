@@ -4,23 +4,7 @@
  */
 
 const crypto = require('crypto');
-
-// Utilidad de cálculo de centavos exactos para evitar flotantes binarios IEEE-754
-function toCents(decimalStr) {
-  const parts = decimalStr.trim().split('.');
-  const whole = BigInt(parts[0]);
-  const fraction = parts.length > 1 ? parts[1].padEnd(2, '0').slice(0, 2) : '00';
-  return whole * 100n + BigInt(fraction);
-}
-
-function fromCents(cents) {
-  const isNegative = cents < 0n;
-  const abs = isNegative ? -cents : cents;
-  const whole = abs / 100n;
-  const frac = abs % 100n;
-  const fracStr = frac.toString().padStart(2, '0');
-  return (isNegative ? '-' : '') + whole.toString() + '.' + fracStr;
-}
+const { toCents, fromCents, LOW_BALANCE_THRESHOLD_CENTS } = require('../utils/money');
 
 class OfflineSyncEngine {
   constructor(initialData = null) {
@@ -73,6 +57,7 @@ class OfflineSyncEngine {
     let updatedAccountBalance = null;
     let updatedCardDebt = null;
     let updatedAvailableCredit = null;
+    let lowBalanceAlert = false;
 
     const method = payload.paymentMethod.toLowerCase();
 
@@ -85,6 +70,7 @@ class OfflineSyncEngine {
       const newCents = currentCents - amountCents;
       account.currentBalance = fromCents(newCents);
       updatedAccountBalance = account.currentBalance;
+      lowBalanceAlert = newCents < LOW_BALANCE_THRESHOLD_CENTS;
 
     } else if (method === 'tarjeta_credito') {
       const card = this.creditCards.get(payload.cardId);
@@ -144,6 +130,7 @@ class OfflineSyncEngine {
       updatedAccountBalance,
       updatedCardDebt,
       updatedAvailableCredit,
+      lowBalanceAlert,
       isSynced: false,
       pendingQueueSize: this.mutationQueue.length
     };

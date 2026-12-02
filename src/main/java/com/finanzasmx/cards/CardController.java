@@ -1,6 +1,7 @@
 package com.finanzasmx.cards;
 
 import com.finanzasmx.auth.UserEntity;
+import com.finanzasmx.sync.IdempotentExecutionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -10,10 +11,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping({"/api/v1/cards", "/api/cards"})
@@ -22,6 +25,7 @@ public class CardController {
 
     private final CreditCardService creditCardService;
     private final CardPaymentService cardPaymentService;
+    private final IdempotentExecutionService idempotentExecutionService;
 
     @GetMapping
     public ResponseEntity<List<CreditCardResponse>> listCards(@AuthenticationPrincipal UserEntity user) {
@@ -48,13 +52,23 @@ public class CardController {
     }
 
     @PostMapping("/{cardId}/payments")
-    public ResponseEntity<PaymentResponse> executePayment(
+    public ResponseEntity<?> executePayment(
         @AuthenticationPrincipal UserEntity user,
         @PathVariable String cardId,
+        @RequestHeader(value = "Idempotency-Key", required = false) String rawIdempotencyKey,
         @Valid @RequestBody CreatePaymentRequest request
     ) {
-        PaymentResponse response = cardPaymentService.executePayment(user.getId(), cardId, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        UUID idempotencyKey = idempotentExecutionService.parseIdempotencyKey(rawIdempotencyKey);
+        String endpoint = "/api/v1/cards/" + cardId + "/payments";
+        String requestHash = idempotentExecutionService.computeRequestHash("POST", endpoint, cardId, request);
+        return idempotentExecutionService.executeHttp(
+            user.getId(),
+            endpoint,
+            idempotencyKey,
+            requestHash,
+            HttpStatus.CREATED,
+            () -> cardPaymentService.executePayment(user.getId(), cardId, request)
+        );
     }
 
     @GetMapping("/{cardId}/payments")

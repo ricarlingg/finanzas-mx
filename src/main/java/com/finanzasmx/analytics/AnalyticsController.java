@@ -23,7 +23,7 @@ public class AnalyticsController {
     @Operation(summary = "Consultar tablero de 12 KPIs", description = "Obtiene los KPIs patrimoniales, flujo de caja del mes y capacidad de gasto seguro")
     public ResponseEntity<DashboardKpisResponse> getDashboard(
             @AuthenticationPrincipal UserEntity user,
-            @RequestParam(required = false) String monthYear) {
+            @RequestParam(name = "month_year", required = false) String monthYear) {
         return ResponseEntity.ok(analyticsService.calculateDashboardKpis(user.getId(), monthYear));
     }
 }

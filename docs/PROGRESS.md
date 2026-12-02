@@ -61,8 +61,8 @@
 
 ## 5. Próxima Ejecución Planificada (Por Entregas)
 
-1. **Entrega 1**: Contratos unificados (`snake_case` + decimal strings), `GlobalExceptionHandler` RFC 9457, idempotencia atómica + concurrencia + `V3`, reglas MSI (`payment_origin` + `auto_mark_past_paid`), y corrección de `toCents()` + pruebas de regresión. *(Requiere confirmar reglas abiertas de sobregiros `RN-ACC-03`, conteo 23 vs 46 categorías, TTL 7/14/30d y alcance web intermedio antes de codificar esas reglas específicas).*
-2. **Entrega 2**: Persistencia offline real (Web IndexedDB/SW + Móvil `expo-sqlite`) y sincronización completa (`REQUIRES_NEW`, `version`, tombstones, pruebas contra Spring Boot).
+1. **Entrega 1 (`Completada / Verificada en H2 + Node` — `2026-12-02`)**: Contratos unificados (`snake_case` + `@MoneyDecimal` strings + `JacksonConfig` anti-coerción), `GlobalExceptionHandler` RFC 9457, idempotencia atómica + concurrencia `FOR UPDATE` + `V3`, reglas MSI (`payment_origin`, `auto_mark_past_paid`, `early-payoff`), sobregiros `REM-10`, TTL 7d, `docs/openapi.yaml` alineado y corrección `toCents()`. *(25/25 `mvn test`, `ALL_MONEY_REGRESSION_TESTS_PASSED`, `7/7 PASADAS` en `test-offline-sync-harness.js`)*.
+2. **Entrega 2 (`Siguiente`)**: Persistencia offline real (Web IndexedDB/SW + Móvil `expo-sqlite`) y sincronización completa (`REQUIRES_NEW`, `version`, tombstones, pruebas contra Spring Boot).
 3. **Entrega 3**: Integración Web SPA verificada en Google Chrome real + funcionalidades MVP pendientes.
 4. **Entrega 4**: Integración, instalación reproducible y verificación de `mobile/` (distinguiendo compilación, Metro/TS/tests vs bloqueos iOS/Android SDK).
 5. **Entrega 5**: Scripts/perfiles PostgreSQL, migración y reconciliación de datos de prueba, backups, pruebas de carga y checklist piloto.

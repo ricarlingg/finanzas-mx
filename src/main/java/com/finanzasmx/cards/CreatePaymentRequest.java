@@ -1,5 +1,6 @@
 package com.finanzasmx.cards;
 
+import com.finanzasmx.common.MoneyDecimal;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,10 +21,13 @@ public class CreatePaymentRequest {
 
     @NotNull(message = "El monto del pago es obligatorio")
     @DecimalMin(value = "0.01", message = "El importe a pagar debe ser mayor a cero")
+    @MoneyDecimal
     private BigDecimal amount;
 
     @NotNull(message = "La fecha del pago es obligatoria")
     private LocalDate paymentDate;
 
     private String allocationType = "saldo_actual";
+
+    private String msiPurchaseId;
 }

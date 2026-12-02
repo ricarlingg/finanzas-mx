@@ -33,7 +33,7 @@ public class BudgetController {
     @Operation(summary = "Consultar presupuestos del mes", description = "Lista los presupuestos calculando gasto ejecutado, porcentaje y nivel de alerta")
     public ResponseEntity<List<BudgetResponse>> listBudgets(
             @AuthenticationPrincipal UserEntity user,
-            @RequestParam(required = false) String monthYear) {
+            @RequestParam(name = "month_year", required = false) String monthYear) {
         return ResponseEntity.ok(budgetService.listBudgets(user.getId(), monthYear));
     }
 }

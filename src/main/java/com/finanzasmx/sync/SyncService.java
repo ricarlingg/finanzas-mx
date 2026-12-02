@@ -29,54 +29,43 @@ import java.util.Optional;
 public class SyncService {
 
     private final ExpenseService expenseService;
-    private final IdempotencyService idempotencyService;
+    private final IdempotentExecutionService idempotentExecutionService;
     private final AccountRepository accountRepository;
     private final CreditCardRepository creditCardRepository;
     private final CategoryRepository categoryRepository;
     private final TransactionRepository transactionRepository;
     private final ObjectMapper objectMapper;
 
-    @Transactional
     public SyncBatchResponse processBatch(String userId, SyncBatchRequest request) {
         OffsetDateTime now = OffsetDateTime.now();
         List<MutationResult> results = new ArrayList<>();
 
         for (MutationItem mutation : request.mutations()) {
             try {
-                // Verificación de idempotencia por mutación
-                Optional<IdempotencyRecordEntity> existing = idempotencyService.findValidRecord(
-                    mutation.idempotencyKey(),
-                    userId
-                );
-
-                if (existing.isPresent()) {
-                    results.add(new MutationResult(
-                        mutation.mutationId(),
-                        "IDEMPOTENT_REPLAY",
-                        null,
-                        null,
-                        null
-                    ));
-                    continue;
-                }
-
-                if ("transaction".equalsIgnoreCase(mutation.entityName()) && "CREATE".equalsIgnoreCase(mutation.operationType())) {
+                if ("transaction".equalsIgnoreCase(mutation.entityName())
+                        && "CREATE".equalsIgnoreCase(mutation.operationType())) {
                     CreateExpenseRequest expenseReq = objectMapper.treeToValue(mutation.payload(), CreateExpenseRequest.class);
-                    ExpenseResponse expenseRes = expenseService.createExpense(userId, expenseReq);
-
-                    idempotencyService.saveRecord(
-                        mutation.idempotencyKey(),
-                        userId,
-                        "/api/v1/sync/batch",
-                        200,
-                        objectMapper.writeValueAsString(expenseRes)
+                    String reqHash = idempotentExecutionService.computeRequestHash(
+                        "SYNC_BATCH", mutation.entityName(), mutation.operationType(), expenseReq
                     );
-
+                    IdempotentExecutionService.ExecutionResult<ExpenseResponse> exec =
+                        idempotentExecutionService.executeDomain(
+                            userId,
+                            "/api/v1/sync/batch",
+                            mutation.idempotencyKey(),
+                            reqHash,
+                            200,
+                            () -> expenseService.createExpense(userId, expenseReq)
+                        );
+                    ExpenseResponse expenseRes = exec.domainResult();
+                    if (expenseRes == null && exec.jsonBody() != null && !exec.jsonBody().isBlank()) {
+                        expenseRes = objectMapper.readValue(exec.jsonBody(), ExpenseResponse.class);
+                    }
                     results.add(new MutationResult(
                         mutation.mutationId(),
-                        "APPLIED",
-                        expenseReq.clientTxId(),
-                        expenseRes.id(),
+                        exec.replayed() ? "IDEMPOTENT_REPLAY" : "APPLIED",
+                        expenseRes != null ? expenseRes.clientTxId() : expenseReq.clientTxId(),
+                        expenseRes != null ? expenseRes.id() : null,
                         null
                     ));
                 } else {

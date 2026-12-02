@@ -13,5 +13,18 @@ public record ExpenseResponse(
     String updatedAccountBalance,
     String updatedCardDebt,
     String updatedAvailableCredit,
-    List<String> potentialDuplicates
-) {}
+    List<String> potentialDuplicates,
+    boolean lowBalanceAlert
+) {
+    public ExpenseResponse(
+        String id,
+        String clientTxId,
+        String status,
+        String updatedAccountBalance,
+        String updatedCardDebt,
+        String updatedAvailableCredit,
+        List<String> potentialDuplicates
+    ) {
+        this(id, clientTxId, status, updatedAccountBalance, updatedCardDebt, updatedAvailableCredit, potentialDuplicates, false);
+    }
+}

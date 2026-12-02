@@ -35,23 +35,29 @@ public class TransferService {
             throw new BusinessException("El importe a transferir debe ser estrictamente mayor a cero");
         }
 
-        AccountEntity fromAccount = accountRepository.findByIdAndUserId(request.getFromAccountId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cuenta de origen no encontrada: " + request.getFromAccountId()));
+        String fromId = request.getFromAccountId();
+        String toId = request.getToAccountId();
+        String firstLockId = fromId.compareTo(toId) < 0 ? fromId : toId;
+        String secondLockId = fromId.compareTo(toId) < 0 ? toId : fromId;
 
-        AccountEntity toAccount = accountRepository.findByIdAndUserId(request.getToAccountId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cuenta de destino no encontrada: " + request.getToAccountId()));
+        AccountEntity firstLocked = accountRepository.findByIdAndUserIdForUpdate(firstLockId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada: " + firstLockId));
+        AccountEntity secondLocked = accountRepository.findByIdAndUserIdForUpdate(secondLockId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada: " + secondLockId));
 
-        if (fromAccount.getCurrentBalance().compareTo(normalizedAmount) < 0) {
-            throw new BusinessException("Saldo insuficiente en la cuenta de origen. Saldo actual: "
-                    + MoneyUtils.format(fromAccount.getCurrentBalance()) + ", Solicitado: " + MoneyUtils.format(normalizedAmount));
-        }
+        AccountEntity fromAccount = fromId.equals(firstLockId) ? firstLocked : secondLocked;
+        AccountEntity toAccount = toId.equals(firstLockId) ? firstLocked : secondLocked;
 
-        // Ejecutar débitos y créditos con precisión exacta
-        fromAccount.setCurrentBalance(fromAccount.getCurrentBalance().subtract(normalizedAmount));
-        toAccount.setCurrentBalance(toAccount.getCurrentBalance().add(normalizedAmount));
+        // Ejecutar débitos y créditos con precisión exacta (RN-ACC-03: saldo negativo permitido con alerta)
+        BigDecimal newFromBalance = MoneyUtils.normalize(fromAccount.getCurrentBalance().subtract(normalizedAmount));
+        BigDecimal newToBalance = MoneyUtils.normalize(toAccount.getCurrentBalance().add(normalizedAmount));
+        fromAccount.setCurrentBalance(newFromBalance);
+        toAccount.setCurrentBalance(newToBalance);
 
         accountRepository.save(fromAccount);
         accountRepository.save(toAccount);
+
+        boolean lowBalanceAlert = newFromBalance.compareTo(new BigDecimal("500.00")) < 0;
 
         String transferId = "trf_" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
         TransferEntity transfer = new TransferEntity(
@@ -97,7 +103,7 @@ public class TransferService {
         transactionRepository.save(txOut);
         transactionRepository.save(txIn);
 
-        return TransferResponse.from(transfer, fromAccount.getCurrentBalance(), toAccount.getCurrentBalance());
+        return TransferResponse.from(transfer, fromAccount.getCurrentBalance(), toAccount.getCurrentBalance(), lowBalanceAlert);
     }
 
     @Transactional(readOnly = true)

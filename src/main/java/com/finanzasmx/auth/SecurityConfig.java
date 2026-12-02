@@ -63,6 +63,22 @@ public class SecurityConfig {
                     );
                     problem.setTitle("No Autorizado");
                     problem.setType(URI.create("https://api.finanzasmx.com/errors/unauthorized"));
+                    problem.setInstance(URI.create(request.getRequestURI()));
+                    problem.setProperty("code", "FIN_AUTH_401");
+                    problem.setProperty("timestamp", OffsetDateTime.now());
+                    objectMapper.writeValue(response.getOutputStream(), problem);
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                    ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "No tiene permisos para realizar esta operación"
+                    );
+                    problem.setTitle("Acceso denegado");
+                    problem.setType(URI.create("https://api.finanzasmx.com/errors/forbidden"));
+                    problem.setInstance(URI.create(request.getRequestURI()));
+                    problem.setProperty("code", "FIN_AUTH_403");
                     problem.setProperty("timestamp", OffsetDateTime.now());
                     objectMapper.writeValue(response.getOutputStream(), problem);
                 })

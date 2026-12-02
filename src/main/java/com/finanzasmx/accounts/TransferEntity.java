@@ -8,6 +8,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "transfers")
@@ -44,8 +45,19 @@ public class TransferEntity {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 1L;
+
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
+    @Column(name = "deleted_at")
+    private OffsetDateTime deletedAt;
+
     public TransferEntity(String id, String userId, String fromAccountId, String toAccountId,
                           BigDecimal amount, LocalDate transferDate, String notes) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         this.id = id;
         this.userId = userId;
         this.fromAccountId = fromAccountId;
@@ -54,6 +66,13 @@ public class TransferEntity {
         this.transferDate = transferDate;
         this.notes = notes;
         this.status = "completed";
-        this.createdAt = OffsetDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PrePersist
+    @PreUpdate
+    void touchUpdatedAt() {
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 }

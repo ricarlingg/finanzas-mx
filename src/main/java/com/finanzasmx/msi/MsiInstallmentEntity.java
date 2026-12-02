@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 @Data
 @Entity
@@ -46,9 +47,12 @@ public class MsiInstallmentEntity {
     @Column(name = "payment_date")
     private LocalDate paymentDate;
 
+    @Column(name = "payment_id", length = 32)
+    private String paymentId;
+
     @Builder.Default
     @Column(name = "payment_origin", length = 30, nullable = false)
-    private String paymentOrigin = "historical_default";
+    private String paymentOrigin = "unpaid";
 
     @Builder.Default
     @Column(name = "status", length = 20, nullable = false)
@@ -59,5 +63,23 @@ public class MsiInstallmentEntity {
 
     @Builder.Default
     @Column(name = "created_at", nullable = false)
-    private OffsetDateTime createdAt = OffsetDateTime.now();
+    private OffsetDateTime createdAt = OffsetDateTime.now(ZoneOffset.UTC);
+
+    @Version
+    @Builder.Default
+    @Column(name = "version", nullable = false)
+    private Long version = 1L;
+
+    @Builder.Default
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+
+    @Column(name = "deleted_at")
+    private OffsetDateTime deletedAt;
+
+    @PrePersist
+    @PreUpdate
+    void touchUpdatedAt() {
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+    }
 }

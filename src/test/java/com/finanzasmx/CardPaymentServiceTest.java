@@ -76,10 +76,10 @@ class CardPaymentServiceTest {
     }
 
     @Test
-    @DisplayName("REQ-04 / RN-03 / P-03: Pago de tarjeta debita cuenta, amortiza pasivo y concilia cuotas MSI en cascada FIFO")
+    @DisplayName("REQ-04 / RN-03 / P-03 / P-01: Pago de tarjeta debita cuenta, amortiza pasivo y concilia cuotas MSI con payment_origin='app_payment'")
     void testExecutePaymentWithFifoMsiReconciliation() {
-        when(accountRepository.findByIdAndUserId("acc_bbva", userId)).thenReturn(Optional.of(bankAccount));
-        when(creditCardRepository.findByIdAndUserId(cardId, userId)).thenReturn(Optional.of(goldCard));
+        when(accountRepository.findByIdAndUserIdForUpdate("acc_bbva", userId)).thenReturn(Optional.of(bankAccount));
+        when(creditCardRepository.findByIdAndUserIdForUpdate(cardId, userId)).thenReturn(Optional.of(goldCard));
         when(paymentRepository.save(any(PaymentEntity.class))).thenAnswer(i -> i.getArgument(0));
 
         // Cuotas MSI pendientes ordenadas por fecha
@@ -108,11 +108,14 @@ class CardPaymentServiceTest {
         assertEquals(new BigDecimal("12000.00"), bankAccount.getCurrentBalance()); // 15000 - 3000
         assertEquals(new BigDecimal("5000.00"), goldCard.getCurrentBalance());     // 8000 - 3000
         assertEquals(2, response.getReconciledMsiInstallmentsCount(), "Debe conciliar las 2 cuotas de $1,500");
+        assertFalse(response.isLowBalanceAlert());
 
         assertEquals("pagada", inst1.getStatus());
-        assertEquals("card_statement_payment", inst1.getPaymentOrigin());
+        assertEquals("app_payment", inst1.getPaymentOrigin());
+        assertEquals(response.getId(), inst1.getPaymentId());
         assertEquals("pagada", inst2.getStatus());
-        assertEquals("card_statement_payment", inst2.getPaymentOrigin());
+        assertEquals("app_payment", inst2.getPaymentOrigin());
+        assertEquals(response.getId(), inst2.getPaymentId());
 
         verify(accountRepository, times(1)).save(bankAccount);
         verify(creditCardRepository, times(1)).save(goldCard);
@@ -120,16 +123,23 @@ class CardPaymentServiceTest {
     }
 
     @Test
-    @DisplayName("REQ-04: Rechaza pago de tarjeta cuando el saldo en cuenta bancaria es insuficiente")
-    void testInsufficientBalanceForCardPayment() {
-        when(accountRepository.findByIdAndUserId("acc_bbva", userId)).thenReturn(Optional.of(bankAccount));
-        when(creditCardRepository.findByIdAndUserId(cardId, userId)).thenReturn(Optional.of(goldCard));
+    @DisplayName("REQ-04 / REM-10: Permite pago a tarjeta con sobregiro en cuenta y emite alerta de saldo bajo (< $500.00)")
+    void testOverdraftAllowedWithLowBalanceAlertForCardPayment() {
+        when(accountRepository.findByIdAndUserIdForUpdate("acc_bbva", userId)).thenReturn(Optional.of(bankAccount));
+        when(creditCardRepository.findByIdAndUserIdForUpdate(cardId, userId)).thenReturn(Optional.of(goldCard));
+        when(paymentRepository.save(any(PaymentEntity.class))).thenAnswer(i -> i.getArgument(0));
+        when(msiInstallmentRepository.findByUserIdAndCardIdAndStatusOrderByEstimatedDateAsc(userId, cardId, "futura"))
+                .thenReturn(Collections.emptyList());
 
         CreatePaymentRequest req = new CreatePaymentRequest();
         req.setFromAccountId("acc_bbva");
-        req.setAmount(new BigDecimal("20000.00")); // Saldo es 15000.00
+        req.setAmount(new BigDecimal("20000.00")); // Saldo era 15000.00 -> queda -5000.00
         req.setPaymentDate(LocalDate.now());
 
-        assertThrows(BusinessException.class, () -> cardPaymentService.executePayment(userId, cardId, req));
+        PaymentResponse response = cardPaymentService.executePayment(userId, cardId, req);
+
+        assertEquals(new BigDecimal("-5000.00"), response.getUpdatedAccountBalance());
+        assertEquals(new BigDecimal("0.00"), response.getUpdatedCardDebt());
+        assertTrue(response.isLowBalanceAlert());
     }
 }

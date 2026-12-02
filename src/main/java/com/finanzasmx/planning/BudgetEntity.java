@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 @Data
 @Entity
@@ -38,7 +39,7 @@ public class BudgetEntity {
     private String period = "mensual";
 
     @Column(name = "month_year", length = 7, nullable = false)
-    private String monthYear; // 'YYYY-MM'
+    private String monthYear;
 
     @Builder.Default
     @Column(name = "status", length = 20, nullable = false)
@@ -46,5 +47,23 @@ public class BudgetEntity {
 
     @Builder.Default
     @Column(name = "created_at", nullable = false)
-    private OffsetDateTime createdAt = OffsetDateTime.now();
+    private OffsetDateTime createdAt = OffsetDateTime.now(ZoneOffset.UTC);
+
+    @Version
+    @Builder.Default
+    @Column(name = "version", nullable = false)
+    private Long version = 1L;
+
+    @Builder.Default
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+
+    @Column(name = "deleted_at")
+    private OffsetDateTime deletedAt;
+
+    @PrePersist
+    @PreUpdate
+    void touchUpdatedAt() {
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+    }
 }

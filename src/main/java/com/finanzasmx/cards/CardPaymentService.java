@@ -39,30 +39,30 @@ public class CardPaymentService {
             throw new BusinessException("El monto a pagar debe ser estrictamente mayor a cero");
         }
 
-        AccountEntity account = accountRepository.findByIdAndUserId(request.getFromAccountId(), userId)
+        AccountEntity account = accountRepository.findByIdAndUserIdForUpdate(request.getFromAccountId(), userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cuenta bancaria no encontrada: " + request.getFromAccountId()));
 
-        CreditCardEntity card = creditCardRepository.findByIdAndUserId(cardId, userId)
+        CreditCardEntity card = creditCardRepository.findByIdAndUserIdForUpdate(cardId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tarjeta de crédito no encontrada: " + cardId));
 
-        if (account.getCurrentBalance().compareTo(amount) < 0) {
-            throw new BusinessException("Saldo insuficiente en la cuenta bancaria. Saldo actual: "
-                    + MoneyUtils.format(account.getCurrentBalance()) + ", Solicitado: " + MoneyUtils.format(amount));
-        }
-
-        // 1. Débito a cuenta bancaria
-        account.setCurrentBalance(account.getCurrentBalance().subtract(amount));
+        // 1. Débito a cuenta bancaria (RN-ACC-03: saldo negativo permitido con alerta < 500.00)
+        BigDecimal newAccountBalance = MoneyUtils.normalize(account.getCurrentBalance().subtract(amount));
+        account.setCurrentBalance(newAccountBalance);
         accountRepository.save(account);
+        boolean lowBalanceAlert = newAccountBalance.compareTo(new BigDecimal("500.00")) < 0;
 
         // 2. Reducción de deuda en tarjeta (crédito disponible aumenta)
-        BigDecimal newDebt = card.getCurrentBalance().subtract(amount);
+        BigDecimal newDebt = MoneyUtils.normalize(card.getCurrentBalance().subtract(amount));
         if (newDebt.compareTo(BigDecimal.ZERO) < 0) {
-            newDebt = BigDecimal.ZERO;
+            newDebt = BigDecimal.ZERO.setScale(MoneyUtils.SCALE);
         }
         card.setCurrentBalance(newDebt);
         creditCardRepository.save(card);
 
         BigDecimal availableCredit = card.getCreditLimit().subtract(card.getCurrentBalance());
+        String allocationType = request.getAllocationType() != null && !request.getAllocationType().isBlank()
+                ? request.getAllocationType().trim().toLowerCase()
+                : "saldo_actual";
 
         // 3. Registrar registro de pago
         String paymentId = "pay_" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
@@ -73,7 +73,7 @@ public class CardPaymentService {
                 .cardId(card.getId())
                 .amount(amount)
                 .paymentDate(request.getPaymentDate())
-                .allocationType(request.getAllocationType() != null ? request.getAllocationType() : "saldo_actual")
+                .allocationType(allocationType)
                 .status("completed")
                 .createdAt(OffsetDateTime.now())
                 .build();
@@ -96,9 +96,18 @@ public class CardPaymentService {
                 .build();
         transactionRepository.save(tx);
 
-        // 5. Conciliación automática FIFO de cuotas MSI (P-03)
-        List<MsiInstallmentEntity> pendingInstallments = msiInstallmentRepository
-                .findByUserIdAndCardIdAndStatusOrderByEstimatedDateAsc(userId, card.getId(), "futura");
+        // 5. Conciliación automática FIFO de cuotas MSI (P-01 / P-03)
+        List<MsiInstallmentEntity> pendingInstallments;
+        if ("msi_especifico".equals(allocationType) && request.getMsiPurchaseId() != null && !request.getMsiPurchaseId().isBlank()) {
+            pendingInstallments = msiInstallmentRepository
+                    .findByMsiPurchaseIdOrderByInstallmentNumberAsc(request.getMsiPurchaseId())
+                    .stream()
+                    .filter(i -> userId.equals(i.getUserId()) && card.getId().equals(i.getCardId()) && !"pagada".equalsIgnoreCase(i.getStatus()))
+                    .toList();
+        } else {
+            pendingInstallments = msiInstallmentRepository
+                    .findByUserIdAndCardIdAndStatusOrderByEstimatedDateAsc(userId, card.getId(), "futura");
+        }
 
         int reconciledCount = 0;
         BigDecimal remainingForMsi = amount;
@@ -107,7 +116,8 @@ public class CardPaymentService {
             if (remainingForMsi.compareTo(inst.getAmount()) >= 0) {
                 inst.setStatus("pagada");
                 inst.setPaymentDate(request.getPaymentDate());
-                inst.setPaymentOrigin("card_statement_payment");
+                inst.setPaymentOrigin("app_payment");
+                inst.setPaymentId(paymentId);
                 inst.setNotes("Conciliado automáticamente en pago " + paymentId);
                 msiInstallmentRepository.save(inst);
 
@@ -130,7 +140,7 @@ public class CardPaymentService {
         }
 
         return PaymentResponse.from(payment, account.getCurrentBalance(), card.getCurrentBalance(),
-                availableCredit, reconciledCount);
+                availableCredit, reconciledCount, lowBalanceAlert);
     }
 
     @Transactional(readOnly = true)

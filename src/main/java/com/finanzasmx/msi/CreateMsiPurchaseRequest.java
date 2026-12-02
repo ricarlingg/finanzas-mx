@@ -1,5 +1,6 @@
 package com.finanzasmx.msi;
 
+import com.finanzasmx.common.MoneyDecimal;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -28,6 +29,7 @@ public class CreateMsiPurchaseRequest {
 
     @NotNull(message = "El monto total es obligatorio")
     @DecimalMin(value = "1.00", message = "El importe mínimo financiable es 1.00")
+    @MoneyDecimal
     private BigDecimal totalAmount;
 
     @NotNull(message = "La fecha de compra es obligatoria")
@@ -39,4 +41,6 @@ public class CreateMsiPurchaseRequest {
 
     @NotNull(message = "La fecha de la primera cuota es obligatoria")
     private LocalDate firstInstallmentDate;
+
+    private Boolean autoMarkPastPaid = Boolean.TRUE;
 }

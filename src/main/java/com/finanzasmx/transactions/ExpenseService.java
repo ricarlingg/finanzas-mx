@@ -36,6 +36,8 @@ public class ExpenseService {
         String updatedAccountBalance = null;
         String updatedCardDebt = null;
         String updatedAvailableCredit = null;
+        boolean lowBalanceAlert = false;
+        BigDecimal lowBalanceThreshold = new BigDecimal("500.00");
 
         String method = request.paymentMethod().toLowerCase().trim();
 
@@ -52,6 +54,7 @@ public class ExpenseService {
             accountRepository.save(account);
 
             updatedAccountBalance = MoneyUtils.format(newBalance);
+            lowBalanceAlert = newBalance.compareTo(lowBalanceThreshold) < 0;
 
         } else if ("tarjeta_credito".equals(method)) {
             if (request.cardId() == null || request.cardId().isBlank()) {
@@ -66,7 +69,8 @@ public class ExpenseService {
                 throw new BusinessException(
                     "Crédito insuficiente en la tarjeta de crédito. Disponible: " + MoneyUtils.format(availableCredit) +
                     ", Solicitado: " + MoneyUtils.format(amount),
-                    HttpStatus.UNPROCESSABLE_ENTITY
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "FIN_CRD_INSUFFICIENT_CREDIT"
                 );
             }
 
@@ -120,7 +124,8 @@ public class ExpenseService {
             updatedAccountBalance,
             updatedCardDebt,
             updatedAvailableCredit,
-            potentialDuplicates
+            potentialDuplicates,
+            lowBalanceAlert
         );
     }
 }

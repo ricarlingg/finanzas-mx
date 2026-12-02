@@ -18,7 +18,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final UserSessionRepository userSessionRepository;
 
-    private static final long SESSION_EXPIRATION_DAYS = 30;
+    private static final long SESSION_EXPIRATION_DAYS = 7;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {

@@ -8,9 +8,19 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRecordEntity, UUID> {
+public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRecordEntity, IdempotencyRecordId> {
 
-    Optional<IdempotencyRecordEntity> findByIdempotencyKeyAndUserId(UUID idempotencyKey, String userId);
+    Optional<IdempotencyRecordEntity> findByUserIdAndEndpointAndIdempotencyKey(
+        String userId,
+        String endpoint,
+        UUID idempotencyKey
+    );
+
+    void deleteByUserIdAndEndpointAndIdempotencyKey(
+        String userId,
+        String endpoint,
+        UUID idempotencyKey
+    );
 
     void deleteByExpiresAtBefore(OffsetDateTime threshold);
 }

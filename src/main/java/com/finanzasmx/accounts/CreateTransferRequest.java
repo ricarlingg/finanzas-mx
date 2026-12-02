@@ -1,5 +1,6 @@
 package com.finanzasmx.accounts;
 
+import com.finanzasmx.common.MoneyDecimal;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,6 +24,7 @@ public class CreateTransferRequest {
 
     @NotNull(message = "El importe es obligatorio")
     @DecimalMin(value = "0.01", message = "El importe debe ser mayor a cero")
+    @MoneyDecimal
     private BigDecimal amount;
 
     @NotNull(message = "La fecha de transferencia es obligatoria")
