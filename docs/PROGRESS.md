@@ -1,87 +1,68 @@
 # Registro de Avance del Proyecto (Progress Log)
 
 **Proyecto**: Finanzas MX  
-**Última Actualización**: 30 de Octubre de 2026, 15:47 CST  
+**Última Actualización**: 2026-12-01 18:20 CST  
 **Coordinador Técnico**: Antigravity Technical Coordinator  
-**Rama Git**: `master`  
+**Rama Git Activa**: `main` (migrada desde `master` en commit `aebc93e`; paquete de revisión en `3ea0ef8`)  
 
 ---
 
-## 1. Estado Actual de las Fases
+## 1. Estado Actual de las Fases (Reabiertas tras Revisión Independiente `3ea0ef8`)
 
-| Fase | Nombre | Estado | Notas / Criterio de Cumplimiento |
-| :-: | :--- | :---: | :--- |
-| **Fase 0** | **Preparación y Entorno Base** | **COMPLETADA** | Git inicializado, `.gitignore` exhaustivo, baseline commit `cb3ad5b` (preservando `migration-audit/`), agentes configurados en `.agents/agents/` y subagentes definidos en Antigravity. |
-| **Fase 1** | **Consolidación y Especificación** | **COMPLETADA** | 7 documentos maestros generados en `docs/`: índice, requisitos trazables, glosario, matriz offline/online, contradicciones/preguntas, arquitectura de clientes y plan por fases. |
-| **Fase 2** | **Arquitectura y Contratos Técnicos** | **COMPLETADA** | Especificación OpenAPI 3.1.0 (`docs/openapi.yaml`), DDL Flyway `V1__initial_schema.sql` (7 tablas maestras con `NUMERIC(14,2)` y `TIMESTAMP WITH TIME ZONE`), pom.xml con Spring Boot 3.3.5 y Java 21 LTS. |
-| **Fase 3** | **Prueba Offline/Online (Vertical Slice)** | **COMPLETADA** | Slice vertical verificado de extremo a extremo: Backend Spring Boot (8 tests exitosos: entidades, repositorios, deducción bancaria, deuda de crédito, detección pasiva de duplicados y caché de idempotencia 24h) y Cliente Mobile (`OfflineSyncEngine` con aritmética exacta de centavos BigInt, mutaciones optimistas, resiliencia a reinicios y sincronización idempotente con 7/7 tests superados). |
-| **Fase 4** | **MVP Web y Backend Spring Boot** | **COMPLETADA** | Módulos financieros integrales implementados y verificados: Transferencias entre cuentas (neutras, atómicas), Pagos de tarjeta con conciliación FIFO de cuotas MSI, Compras MSI con absorción exacta de centavos en la N-ésima cuota, Presupuestos mensuales con alertas preventivas y críticas (70/90/100%), y Dashboard analítico de 12 KPIs con *Safe to Spend*. Cliente SPA Web embebido en `src/main/resources/static/` con bienvenida automática y compatibilidad de rutas `/api/v1` y `/api`. Suite automatizada Spring Boot con 18 tests superados al 100%. |
-| **Fase 5** | **Clientes Móviles (iOS y Android)** | **COMPLETADA** | Arquitectura React Native / Expo (`mobile/`), pantallas operativas (Dashboard con 12 KPIs, Formulario offline de transacciones con validación de crédito, Tarjetas con cálculo de utilización y Presupuestos con alertas), cliente HTTP con Bearer Tokens y suite de pruebas superada al 100%. |
-| **Fase 6** | **Piloto, Seguridad y Despliegue** | **COMPLETADA** | Auditoría integral de seguridad (Cero PAN, Cero flotantes binarios, hashes SHA-256 en sesiones, concurrencia masiva e idempotencia verificada con 5/5 tests), manual operativo de respaldo y recuperación ante desastres (DR) y guía de despliegue en producción documentada en `docs/09-seguridad-operaciones-y-despliegue.md`. |
+> [!IMPORTANT]
+> Tras la auditoría independiente documentada en `docs/review/` (sobre el código en `aebc93e`), se corrigió la evaluación previa que marcaba las Fases 2 a 6 como completadas. Toda fase distingue estrictamente **Implementación**, **Verificación** y **Despliegue / Aceptación**. Un bloqueo de entorno no equivale a fase completada.
+
+| Fase | Nombre | Estado General | Implementación | Verificación | Despliegue / Aceptación |
+| :-: | :--- | :---: | :--- | :--- | :--- |
+| **Fase 0** | **Preparación y Entorno Base** | **Completada** | Git, `.gitignore`, baseline `cb3ad5b`, `migration-audit/` intacta, `AGENTS.md` y `.agents/agents/`. | Verificada en repositorio local y remoto GitHub (`aebc93e`). | No aplica. |
+| **Fase 1** | **Consolidación y Especificación** | **Completada** | 8 documentos derivados en `docs/` (`01`..`07` + `PROGRESS.md`). | Verificada (`40d504d`), pendiente ajustar inexactitud histórica de 46 vs 23 categorías. | No aplica. |
+| **Fase 2** | **Arquitectura y Contratos Técnicos** | **En curso (Reabierta)** | Base Spring Boot `3.3.5` / Java `21`, Flyway `V1`+`V2` (12 tablas), `openapi.yaml` desfasado de controladores y DTOs con mezcla `snake_case`/`camelCase`. | Parcialmente verificada en H2; PostgreSQL 16 y Testcontainers **NO VERIFICADOS** (bloqueo Docker socket / sin `psql`). | No aplica. |
+| **Fase 3** | **Prueba Offline/Online** | **En curso (Reabierta)** | Backend `/expenses`, `/sync/batch`, `/sync/pull` implementados; cliente `offlineSyncEngine.js` en memoria con bug de signo en `toCents` (`"-1.50"` -> `-50n`); sin SQLite/IndexedDB reales ni tombstones/conflictos. | Parcialmente verificada (unitarias Mockito + 7 pruebas JS en RAM + smoke HTTP H2). Persistencia real tras cierre, lotes mixtos y PostgreSQL **NO VERIFICADOS**. | No aplica. |
+| **Fase 4** | **MVP Web y Backend Spring Boot** | **En curso (Reabierta)** | Núcleo parcial (`transfers`, `msi`, `cards/payments`, `budgets`, `analytics`); **Web SPA `static/app.js` inoperante (`HTTP 500`)**; faltan `categories` (x23/x46), `incomes`, `reconcile`, `cancel`, `cut_day` ciclos, `Argon2id`, `exports`, `auto_mark_past_paid`, idempotencia en Fase 4. | Parcialmente verificada (18/18 unitarias/contexto + smoke HTTP H2). Sin `@WebMvcTest`, sin navegador E2E, sin PostgreSQL ni paridad Python. | Pendiente. |
+| **Fase 5** | **Clientes Móviles (iOS y Android)** | **Incompleta / En curso (Reabierta)** | Archivos TSX/JS sueltos en `mobile/` sin `node_modules`, `tsconfig.json`, `app.json`, `expo-sqlite`/SQLCipher real ni conexión de pantallas; `MobileApiClient.syncBatch` falla contrato (`client_id`). | **No verificada** (`test-mobile-suite.js` no ejecuta React Native/Expo; cero compilación o ejecución en iOS/Android). | No verificada. |
+| **Fase 6** | **Piloto, Seguridad y Despliegue** | **Incompleta / Pendiente (Reabierta)** | Guía documental `docs/09` (cita `/actuator/health` sin dependencia Actuator en `pom.xml`) y script `test-concurrency-and-security.js` (simulación en memoria). | **No verificada** (sin pruebas HTTP de carga `< 250 ms`, sin backup/restore `pg_dump` probado, sin piloto ni acta de aceptación). | No desplegada. |
 
 ---
 
-## 2. Inventario de Entregables Generados
+## 2. Histórico de Avance (Conservado de Revisiones Anteriores)
 
-Todos los entregables derivados de las Fases 0, 1, 2, 3 y 4 se encuentran versionados en el repositorio:
-
-- **Reglas del Proyecto**:
-  - [AGENTS.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/AGENTS.md): Reglas permanentes de concurrencia, roles y precisión financiera.
-- **Configuración de Agentes Especializados**:
-  - [.agents/agents/coordinator.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/.agents/agents/coordinator.md): Coordinador Principal.
-  - [.agents/agents/documentalist.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/.agents/agents/documentalist.md): Documentalista e Indexador.
-  - [.agents/agents/domain-analyst.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/.agents/agents/domain-analyst.md): Analista de Dominio.
-  - [.agents/agents/spring-architect.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/.agents/agents/spring-architect.md): Arquitecto Spring Boot.
-  - [.agents/agents/implementer.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/.agents/agents/implementer.md): Implementador de Software.
-  - [.agents/agents/verifier.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/.agents/agents/verifier.md): Verificador Independiente.
-- **Entregables de Consolidación (Fase 1)**:
-  - [docs/01-indice-maestro-y-trazabilidad.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/01-indice-maestro-y-trazabilidad.md): Índice maestro, relación de archivos originales y clasificación de estado.
-  - [docs/02-requisitos-trazables-y-criterios-aceptacion.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/02-requisitos-trazables-y-criterios-aceptacion.md): Catálogo de requisitos con IDs formales y criterios Given-When-Then.
-  - [docs/03-glosario-terminos-financieros.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/03-glosario-terminos-financieros.md): Glosario técnico y bancario mexicano.
-  - [docs/04-matriz-funcionalidades-online-offline.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/04-matriz-funcionalidades-online-offline.md): Matriz de disponibilidad y arquitectura de sincronización.
-  - [docs/05-registro-preguntas-abiertas-y-contradicciones.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/05-registro-preguntas-abiertas-y-contradicciones.md): Registro de dilemas, contradicciones C-01 a C-06 y preguntas P-01 a P-11.
-  - [docs/06-arquitectura-clientes-multiplataforma-y-sync.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/06-arquitectura-clientes-multiplataforma-y-sync.md): Comparativa objetiva de tecnologías clientes y estrategia de API.
-  - [docs/07-alcance-mvp-y-plan-fases.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/07-alcance-mvp-y-plan-fases.md): Alcance del MVP y plan de ejecución con entradas y criterios.
-  - [docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/08-arquitectura-fase-2-contratos-y-slice-vertical.md): Especificación arquitectónica de Fase 2, contratos OpenAPI 3.1, DDL Flyway y secuencia de sincronización del slice vertical.
-- **Entregables de Arquitectura y Backend (Fases 2, 3 y 4)**:
-  - [docs/openapi.yaml](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/docs/openapi.yaml): Especificación OpenAPI 3.1.0 completa.
-  - [pom.xml](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/pom.xml): Dependencias Spring Boot 3.3.5, Java 21, Flyway, PostgreSQL, H2, Lombok.
-  - [src/main/resources/db/migration/V1__initial_schema.sql](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/db/migration/V1__initial_schema.sql): Migración inicial (7 tablas maestras con `NUMERIC(14,2)`).
-  - [src/main/resources/db/migration/V2__mvp_modules.sql](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/db/migration/V2__mvp_modules.sql): Migración de módulos MVP (transferencias, pagos, compras MSI, cuotas con columna `payment_origin` y presupuestos).
-  - [src/main/java/com/finanzasmx/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/java/com/finanzasmx/): Implementación modular backend completa (Auth, Cuentas, Tarjetas, Transacciones, Sincronización, MSI, Presupuestos y Analíticas).
-  - [src/main/resources/static/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/src/main/resources/static/): SPA Web embebida con bienvenida automática y compatibilidad dual `/api/v1` y `/api`.
-  - [mobile/](file:///home/rick/Escritorio/AntigravityProjects/FinanzasMX%20%28SpringBoot%29/mobile/): Motor de sincronización offline con aritmética en centavos (`BigInt`) y test harness automatizado.
+- **`2026-10-30` (`cb3ad5b`, `39304a7`, `40d504d`, `1b340fc`)**: Inicialización de repositorio en rama `master`, definición de agentes en `.agents/agents/`, consolidación documental de Fase 1 (`docs/01`..`07`) y diseño inicial de Fase 2 (`docs/08`).
+- **`2026-11-19` (`2bb4b1d`, `ea86330`, `612b137`, `38aa815`, `e9c4a33`, `14e0837`)**: Implementación inicial del backend Spring Boot, migraciones `V1` y `V2`, motor JS en memoria, copia de `static/` y pruebas iniciales (reportadas erróneamente como cierre completo de Fases 2 a 6 en versiones anteriores de este documento).
+- **`2026-12-01` (`aebc93e`, `3ea0ef8`)**: Enlace a `https://github.com/ricarlingg/finanzas-mx` (rama `main`), integración de `README.md` y creación del paquete de auditoría independiente en `docs/review/`.
+- **`2026-12-01` (Inicio de Remediación)**: Reapertura formal de Fases 2 a 6 y creación del plan ejecutable en `docs/remediation/`.
 
 ---
 
 ## 3. Estado de la Configuración de Agentes en Antigravity
-- **Modelo Activo Principal**: `Gemini 3.8 Flash (High)`.
-- **Subagentes Dinámicos Definidos**: `documentalist`, `domain_analyst`, `spring_architect`, `implementer`, `verifier`.
-- **Límite Operativo**: Máximo 2 subagentes concurrentes en todo momento.
+
+- **Modelo Activo Principal**: Configurado por el usuario en la interfaz de Antigravity (Gemini 4 Hydrogen High).
+- **Subagentes Especializados (`.agents/agents/`)**:
+  - `documentalist`: solo lectura, trazabilidad e índices (`Model: 'inherit'` o `'flash'`).
+  - `domain_analyst`: solo lectura, requisitos, reglas financieras y brechas (`Model: 'pro'` / `'inherit'`).
+  - `spring_architect`: contratos, transacciones, concurrencia y sincronización (`Model: 'pro'`).
+  - `implementer`: código y pruebas de regresión (`Model: 'inherit'` / `'pro'`).
+  - `verifier`: auditoría independiente sin modificar código (`Model: 'pro'`).
+- **Limitación técnica comprobada de Antigravity**: `invoke_subagent` admite únicamente `Model` (`inherit`, `flash_lite`, `flash`, `pro`), pero **no permite configurar nivel de esfuerzo independiente por subagente**; tampoco permite asignar modelos externos fuera de Gemini. Se conservan los roles de cada definición independientemente de la plataforma.
+- **Límite de concurrencia**: Máximo 2 subagentes activos simultáneamente (`AGENTS.md`).
 
 ---
 
-## 4. Decisiones Aprobadas (Resolución de P-01 a P-11)
+## 4. Inventario de Entregables (Base + Revisión + Remediación)
 
-Las decisiones formuladas con base en las recomendaciones han quedado formalmente adoptadas:
-1. **P-01 (Columna `payment_origin` en cuotas MSI)**: Aprobada para trazabilidad y conciliación.
-2. **P-03 (Conciliación automática FIFO de cuotas MSI al pagar tarjeta)**: Aprobada en cascada cronológica.
-3. **P-04 (Liquidación anticipada de MSI)**: Opción A aprobada (exigir cuenta bancaria y registrar erogación real de efectivo).
-4. **P-05 (Modelo de sesiones en Spring Boot)**: Opción A aprobada (Tokens opacos Bearer en BD con hash SHA-256).
-5. **P-08 (Migración a Argon2id)**: Aprobada de manera transparente en login de usuarios legados.
-6. **P-09 (Cabecera obligatoria `Idempotency-Key`)**: Aprobada (UUIDv4 persistido 24 horas).
-7. **P-10 (Tecnología de Clientes Móviles)**: React Native / Expo con SQLite local y SQLCipher para iOS y Android.
+- **Auditoría original preservada (inmutable)**: `migration-audit/`
+- **Especificación consolidada**: `docs/01` a `docs/08`, `docs/openapi.yaml`, `docs/09-seguridad-operaciones-y-despliegue.md`
+- **Paquete de revisión independiente (histórico `3ea0ef8` + nuevas ejecuciones)**: `docs/review/`
+- **Plan de remediación y trazabilidad de correcciones**: `docs/remediation/` (`README.md`, `remediation-plan.md`, `architecture-decisions.md`)
+- **Backend Spring Boot**: `pom.xml`, `src/main/resources/db/migration/`, `src/main/java/com/finanzasmx/`, `src/main/resources/static/`, `src/test/java/com/finanzasmx/`
+- **Cliente Móvil**: `mobile/`
+- **Auditoría y pruebas transversales**: `tests/`
 
 ---
 
-## 5. Estado del Proyecto y Conclusión del Plan por Fases
+## 5. Próxima Ejecución Planificada (Por Entregas)
 
-- **Todas las Fases (0 a 6) Ejecutadas Exitosamente**:
-  - **Fase 0**: Entorno base, repositorio Git, roles de agentes y reglas permanentes de precisión financiera.
-  - **Fase 1**: Consolidación documental completa (documentos 01 a 07 en `docs/`).
-  - **Fase 2**: Arquitectura modular, OpenAPI 3.1.0, DDL Flyway V1 y stack Spring Boot 3.3.5 / Java 21 LTS.
-  - **Fase 3**: Slice vertical y motor de sincronización offline con 8/8 pruebas backend y 7/7 pruebas cliente superadas.
-  - **Fase 4**: Módulos financieros de Transferencias, Pagos con conciliación FIFO de MSI, Compras MSI con absorción de redondeo en N-ésima cuota, Presupuestos (70/90/100%) y Dashboard de 12 KPIs con *Safe to Spend*. Cliente SPA Web embebido en `/static/`. (18/18 pruebas backend superadas).
-  - **Fase 5**: Aplicación móvil React Native / Expo con pantallas completas (Dashboard, Transacciones offline, Tarjetas con cálculo de uso de línea, Presupuestos con alertas de color y badge de sincronización). (4/4 pruebas móviles superadas).
-  - **Fase 6**: Auditoría de seguridad (Cero PAN, Cero flotantes binarios, tokens opacos con hash SHA-256, concurrencia masiva e idempotencia verificada con 5/5 pruebas superadas) y manual de operaciones y despliegue documentado en `docs/09-seguridad-operaciones-y-despliegue.md`.
-- **Estado Operativo**: Listo para empaquetado de producción (`mvn clean package`) y despliegue piloto.
+1. **Entrega 1**: Contratos unificados (`snake_case` + decimal strings), `GlobalExceptionHandler` RFC 9457, idempotencia atómica + concurrencia + `V3`, reglas MSI (`payment_origin` + `auto_mark_past_paid`), y corrección de `toCents()` + pruebas de regresión. *(Requiere confirmar reglas abiertas de sobregiros `RN-ACC-03`, conteo 23 vs 46 categorías, TTL 7/14/30d y alcance web intermedio antes de codificar esas reglas específicas).*
+2. **Entrega 2**: Persistencia offline real (Web IndexedDB/SW + Móvil `expo-sqlite`) y sincronización completa (`REQUIRES_NEW`, `version`, tombstones, pruebas contra Spring Boot).
+3. **Entrega 3**: Integración Web SPA verificada en Google Chrome real + funcionalidades MVP pendientes.
+4. **Entrega 4**: Integración, instalación reproducible y verificación de `mobile/` (distinguiendo compilación, Metro/TS/tests vs bloqueos iOS/Android SDK).
+5. **Entrega 5**: Scripts/perfiles PostgreSQL, migración y reconciliación de datos de prueba, backups, pruebas de carga y checklist piloto.
