@@ -21,7 +21,9 @@ public record TransactionResponse(
     String paymentMethod,
     LocalDate date,
     String status,
-    OffsetDateTime createdAt
+    OffsetDateTime createdAt,
+    Long version,
+    OffsetDateTime updatedAt
 ) {
     public static TransactionResponse fromEntity(TransactionEntity entity) {
         return new TransactionResponse(
@@ -37,7 +39,9 @@ public record TransactionResponse(
             entity.getPaymentMethod(),
             entity.getDate(),
             entity.getStatus(),
-            entity.getCreatedAt()
+            entity.getCreatedAt(),
+            entity.getVersion(),
+            entity.getUpdatedAt()
         );
     }
 }

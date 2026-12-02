@@ -3,13 +3,17 @@ package com.finanzasmx.transactions;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
+import java.time.OffsetDateTime;
+
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record CategoryResponse(
     String id,
     String name,
     String type,
     String icon,
-    String color
+    String color,
+    Long version,
+    OffsetDateTime updatedAt
 ) {
     public static CategoryResponse fromEntity(CategoryEntity entity) {
         return new CategoryResponse(
@@ -17,7 +21,9 @@ public record CategoryResponse(
             entity.getName(),
             entity.getType(),
             entity.getIcon(),
-            entity.getColor()
+            entity.getColor(),
+            entity.getVersion(),
+            entity.getUpdatedAt()
         );
     }
 }

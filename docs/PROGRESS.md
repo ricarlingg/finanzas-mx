@@ -62,7 +62,7 @@
 ## 5. Próxima Ejecución Planificada (Por Entregas)
 
 1. **Entrega 1 (`Completada / Verificada en H2 + Node` — `2026-12-02`)**: Contratos unificados (`snake_case` + `@MoneyDecimal` strings + `JacksonConfig` anti-coerción), `GlobalExceptionHandler` RFC 9457, idempotencia atómica + concurrencia `FOR UPDATE` + `V3`, reglas MSI (`payment_origin`, `auto_mark_past_paid`, `early-payoff`), sobregiros `REM-10`, TTL 7d, `docs/openapi.yaml` alineado y corrección `toCents()`. *(25/25 `mvn test`, `ALL_MONEY_REGRESSION_TESTS_PASSED`, `7/7 PASADAS` en `test-offline-sync-harness.js`)*.
-2. **Entrega 2 (`Siguiente`)**: Persistencia offline real (Web IndexedDB/SW + Móvil `expo-sqlite`) y sincronización completa (`REQUIRES_NEW`, `version`, tombstones, pruebas contra Spring Boot).
-3. **Entrega 3**: Integración Web SPA verificada en Google Chrome real + funcionalidades MVP pendientes.
+2. **Entrega 2 (`Completada / Verificada en H2 + SQLite E2E` — `2026-12-02`)**: Persistencia offline real (`static/offline-db.js` IndexedDB, `static/sw.js` Service Worker, `mobile/src/storage/sqliteStore.js` con `expo-sqlite`/`sql.js`) y sincronización completa (`REQUIRES_NEW`, `version` / `REQUIRES_RESOLUTION`, `tombstones`, `since_timestamp`, `/sync/status`, `MobileApiClient` con `client_id`). *(26/26 `mvn test` con `SyncIntegrationTest`, `ALL_SQLITE_E2E_SYNC_TESTS_PASSED` 10/10 contra servidor Spring Boot vivo)*.
+3. **Entrega 3 (`Siguiente`)**: Integración Web SPA verificada en Google Chrome real + funcionalidades MVP pendientes (`categories` x23, `transactions` GET/cancel/execute, `reconcile`, `incomes` + `@Scheduled`, `cut_day` ciclos, `Argon2id`, `CSV`/`XLSX`).
 4. **Entrega 4**: Integración, instalación reproducible y verificación de `mobile/` (distinguiendo compilación, Metro/TS/tests vs bloqueos iOS/Android SDK).
 5. **Entrega 5**: Scripts/perfiles PostgreSQL, migración y reconciliación de datos de prueba, backups, pruebas de carga y checklist piloto.

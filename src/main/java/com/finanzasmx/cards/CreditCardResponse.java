@@ -17,7 +17,9 @@ public record CreditCardResponse(
     String availableCredit,
     Integer cutDay,
     String status,
-    OffsetDateTime createdAt
+    OffsetDateTime createdAt,
+    Long version,
+    OffsetDateTime updatedAt
 ) {
     public static CreditCardResponse fromEntity(CreditCardEntity entity) {
         return new CreditCardResponse(
@@ -30,7 +32,9 @@ public record CreditCardResponse(
             MoneyUtils.format(entity.getAvailableCredit()),
             entity.getCutDay(),
             entity.getStatus(),
-            entity.getCreatedAt()
+            entity.getCreatedAt(),
+            entity.getVersion(),
+            entity.getUpdatedAt()
         );
     }
 }

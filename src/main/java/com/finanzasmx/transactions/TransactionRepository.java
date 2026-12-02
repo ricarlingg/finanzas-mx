@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,12 @@ import java.util.Optional;
 public interface TransactionRepository extends JpaRepository<TransactionEntity, String> {
 
     List<TransactionEntity> findAllByUserId(String userId);
+
+    List<TransactionEntity> findAllByUserIdAndDeletedAtIsNull(String userId);
+
+    List<TransactionEntity> findByUserIdAndUpdatedAtGreaterThanEqualAndDeletedAtIsNull(String userId, OffsetDateTime since);
+
+    List<TransactionEntity> findByUserIdAndDeletedAtGreaterThanEqual(String userId, OffsetDateTime since);
 
     Optional<TransactionEntity> findByIdAndUserId(String id, String userId);
 

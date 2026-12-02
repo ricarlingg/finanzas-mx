@@ -11,5 +11,17 @@ public record MutationResult(
     String status,
     String temporaryId,
     String canonicalId,
-    String errorDetail
-) {}
+    String errorDetail,
+    Long serverVersion,
+    Object serverState
+) {
+    public MutationResult(
+        UUID mutationId,
+        String status,
+        String temporaryId,
+        String canonicalId,
+        String errorDetail
+    ) {
+        this(mutationId, status, temporaryId, canonicalId, errorDetail, null, null);
+    }
+}

@@ -13,7 +13,9 @@ public record AccountResponse(
     String accountType,
     String currentBalance,
     String status,
-    OffsetDateTime createdAt
+    OffsetDateTime createdAt,
+    Long version,
+    OffsetDateTime updatedAt
 ) {
     public static AccountResponse fromEntity(AccountEntity entity) {
         return new AccountResponse(
@@ -22,7 +24,9 @@ public record AccountResponse(
             entity.getAccountType(),
             MoneyUtils.format(entity.getCurrentBalance()),
             entity.getStatus(),
-            entity.getCreatedAt()
+            entity.getCreatedAt(),
+            entity.getVersion(),
+            entity.getUpdatedAt()
         );
     }
 }

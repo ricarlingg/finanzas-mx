@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,12 @@ import java.util.Optional;
 public interface AccountRepository extends JpaRepository<AccountEntity, String> {
 
     List<AccountEntity> findAllByUserId(String userId);
+
+    List<AccountEntity> findAllByUserIdAndDeletedAtIsNull(String userId);
+
+    List<AccountEntity> findByUserIdAndUpdatedAtGreaterThanEqualAndDeletedAtIsNull(String userId, OffsetDateTime since);
+
+    List<AccountEntity> findByUserIdAndDeletedAtGreaterThanEqual(String userId, OffsetDateTime since);
 
     List<AccountEntity> findAllByUserIdAndStatus(String userId, String status);
 

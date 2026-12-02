@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,12 @@ import java.util.Optional;
 public interface CreditCardRepository extends JpaRepository<CreditCardEntity, String> {
 
     List<CreditCardEntity> findAllByUserId(String userId);
+
+    List<CreditCardEntity> findAllByUserIdAndDeletedAtIsNull(String userId);
+
+    List<CreditCardEntity> findByUserIdAndUpdatedAtGreaterThanEqualAndDeletedAtIsNull(String userId, OffsetDateTime since);
+
+    List<CreditCardEntity> findByUserIdAndDeletedAtGreaterThanEqual(String userId, OffsetDateTime since);
 
     List<CreditCardEntity> findAllByUserIdAndStatus(String userId, String status);
 

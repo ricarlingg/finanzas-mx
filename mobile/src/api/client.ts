@@ -6,16 +6,22 @@
 export interface ApiConfig {
   baseUrl: string;
   token: string | null;
+  clientId: string;
 }
 
 export class MobileApiClient {
   private config: ApiConfig;
 
-  constructor(baseUrl = 'http://localhost:8080/api/v1') {
+  constructor(baseUrl = 'http://localhost:8080/api/v1', clientId = 'mobile_client_default') {
     this.config = {
       baseUrl,
       token: null,
+      clientId,
     };
+  }
+
+  setBaseUrl(baseUrl: string) {
+    this.config.baseUrl = baseUrl;
   }
 
   setToken(token: string | null) {
@@ -47,16 +53,15 @@ export class MobileApiClient {
     const method = options.method || 'GET';
     const headers = this.getHeaders(options.headers);
 
-    const fetchOptions: RequestInit = {
-      method,
-      headers,
-    };
-
-    if (options.body) {
+    const fetchOptions: RequestInit = { method, headers };
+    if (options.body !== undefined) {
       fetchOptions.body = JSON.stringify(options.body);
     }
 
     const response = await fetch(url, fetchOptions);
+    if (response.status === 204) {
+      return undefined as T;
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -64,9 +69,10 @@ export class MobileApiClient {
       try {
         const errorJson = JSON.parse(errorText);
         if (errorJson.detail) errorMessage = errorJson.detail;
+        else if (errorJson.title) errorMessage = errorJson.title;
         else if (errorJson.message) errorMessage = errorJson.message;
       } catch {
-        // Usa el texto plano si no es JSON
+        // Usa texto plano
       }
       throw new Error(errorMessage);
     }
@@ -74,9 +80,31 @@ export class MobileApiClient {
     return response.json() as Promise<T>;
   }
 
-  // Métodos de conveniencia
+  async login(email: string, password: string) {
+    const data = await this.request<{ token: string; user: { id: string; name: string; email: string } }>('/auth/login', {
+      method: 'POST',
+      body: { email, password },
+    });
+    if (data?.token) this.setToken(data.token);
+    return data;
+  }
+
+  async register(name: string, email: string, password: string, currency = 'MXN') {
+    const data = await this.request<{ token: string; user: { id: string; name: string; email: string } }>('/auth/register', {
+      method: 'POST',
+      body: { name, email, password, currency },
+    });
+    if (data?.token) this.setToken(data.token);
+    return data;
+  }
+
+  async logout() {
+    await this.request('/auth/logout', { method: 'POST' });
+    this.setToken(null);
+  }
+
   async getDashboard(monthYear?: string) {
-    const query = monthYear ? `?monthYear=${encodeURIComponent(monthYear)}` : '';
+    const query = monthYear ? `?month_year=${encodeURIComponent(monthYear)}` : '';
     return this.request(`/analytics/dashboard${query}`);
   }
 
@@ -89,15 +117,24 @@ export class MobileApiClient {
   }
 
   async getBudgets(monthYear?: string) {
-    const query = monthYear ? `?monthYear=${encodeURIComponent(monthYear)}` : '';
+    const query = monthYear ? `?month_year=${encodeURIComponent(monthYear)}` : '';
     return this.request(`/budgets${query}`);
   }
 
-  async syncBatch(mutations: unknown[]) {
+  async syncBatch(mutations: unknown[], clientId = this.config.clientId) {
     return this.request('/sync/batch', {
       method: 'POST',
-      body: { mutations },
+      body: { client_id: clientId, mutations },
     });
+  }
+
+  async syncPull(sinceTimestamp?: string) {
+    const query = sinceTimestamp ? `?since_timestamp=${encodeURIComponent(sinceTimestamp)}` : '';
+    return this.request(`/sync/pull${query}`);
+  }
+
+  async syncStatus() {
+    return this.request('/sync/status');
   }
 }
 

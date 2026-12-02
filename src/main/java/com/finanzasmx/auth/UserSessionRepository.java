@@ -13,4 +13,5 @@ public interface UserSessionRepository extends JpaRepository<UserSessionEntity, 
     void deleteByUserId(String userId);
     void deleteByExpiresAtBefore(OffsetDateTime threshold);
     long countByExpiresAtAfter(OffsetDateTime threshold);
+    long countByUserIdAndExpiresAtAfter(String userId, OffsetDateTime threshold);
 }

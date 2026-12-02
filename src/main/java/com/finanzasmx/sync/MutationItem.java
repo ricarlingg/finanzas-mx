@@ -24,5 +24,20 @@ public record MutationItem(
     @NotNull(message = "idempotency_key es obligatorio")
     UUID idempotencyKey,
 
-    JsonNode payload
-) {}
+    JsonNode payload,
+
+    String entityId,
+
+    Long baseVersion
+) {
+    public MutationItem(
+        UUID mutationId,
+        String entityName,
+        String operationType,
+        OffsetDateTime clientTimestamp,
+        UUID idempotencyKey,
+        JsonNode payload
+    ) {
+        this(mutationId, entityName, operationType, clientTimestamp, idempotencyKey, payload, null, null);
+    }
+}

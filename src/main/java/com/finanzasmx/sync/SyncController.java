@@ -40,4 +40,9 @@ public class SyncController {
         SyncPullResponse response = syncService.pullChanges(user.getId(), sinceTimestamp);
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping("/status")
+    public ResponseEntity<java.util.Map<String, Object>> status(@AuthenticationPrincipal UserEntity user) {
+        return ResponseEntity.ok(syncService.getSyncStatus(user.getId()));
+    }
 }
