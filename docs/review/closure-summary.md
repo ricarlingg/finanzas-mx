@@ -153,3 +153,18 @@ El proyecto utilizó el plan maestro documentado en [`../07-alcance-mvp-y-plan-f
   - **Falsa referencia a Actuator**: `docs/09` documenta `/actuator/health` y `/actuator/metrics`, pero `spring-boot-starter-actuator` no está en `pom.xml` (comprobado en runtime con `GET /actuator/health` → `HTTP 401`, no mapeado).
   - **Exposición parcial de errores/datos sensibles**: `GlobalExceptionHandler` captura cualquier `Exception` genérica y expone `ex.getMessage()` en HTTP 500; `docs/09` línea 147 contiene un valor ejemplo de contraseña en `.env`.
 - **Estado**: **NO VERIFICADA**
+
+
+---
+
+## Addendum de Remediación y Verificación (`2026-12-02`)
+
+**Nota de trazabilidad**: La evaluación superior corresponde a la línea base histórica (`3ea0ef8` / `aebc93e`). Las entregas de remediación posteriores (`Entrega 1` a `Entrega 5` en `main`) ejecutaron y verificaron las siguientes correcciones:
+
+- **Backend Spring Boot (`mvn test`)**: **27/27 pruebas aprobadas** (`0` fallos, `0` errores, `0` omitidas), incluyendo `HttpContractsAndIdempotencyIntegrationTest`, `ConcurrencyAndFinancialRulesIntegrationTest`, `SyncIntegrationTest` y `MvpModulesIntegrationTest` sobre H2 modo PostgreSQL con migraciones Flyway `V1`–`V4`.
+- **Web SPA (`tests/e2e-chrome-web.js`)**: Verificada en Google Chrome headless `155.0.8059.39` (`ALL_CHROME_WEB_E2E_TESTS_PASSED`: `0` errores HTTP 500, registro, 23 categorías, alta de cuenta y recarga persistente).
+- **Móvil & Offline SQLite**: `tsc -p mobile/tsconfig.json --noEmit` (`0` errores), `mobile/test-money-regression.js` (`ALL_MONEY_REGRESSION_TESTS_PASSED`), `mobile/test-offline-sync-harness.js` (`7/7`), `mobile/test-mobile-suite.js` (`4/4`) y `mobile/test-sqlite-sync-e2e.js` (`ALL_SQLITE_E2E_SYNC_TESTS_PASSED`: `10/10` sincronizadas, `1` rechazada, `1` conflicto `REQUIRES_RESOLUTION`, aislamiento de usuario).
+- **Carga HTTP (`tests/load-test-http.js` en H2 local)**: `100` peticiones (`50` lecturas + `50` escrituras idempotentes), `0` errores, `p50=14.6ms`, `p95=59.8ms`, `p99=82.7ms`.
+- **Bloqueos de entorno preservados como `NO VERIFICADO`**:
+  1. **PostgreSQL 16 real / Testcontainers / backup-restore**: Sin acceso al daemon Docker (`/var/run/docker.sock` permission denied) ni `psql` local.
+  2. **Ejecución nativa iOS / Android**: Sin Android SDK (`adb`) ni macOS Xcode en este entorno Linux.

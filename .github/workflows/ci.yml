@@ -1,0 +1,30 @@
+name: FinanzasMX CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-and-mobile-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run Spring Boot Tests
+        run: mvn test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Mobile Dependencies & Run Suites
+        run: |
+          npm --prefix mobile ci
+          ./mobile/node_modules/.bin/tsc -p mobile/tsconfig.json --noEmit
+          node mobile/test-money-regression.js
+          node mobile/test-offline-sync-harness.js
+          node mobile/test-mobile-suite.js

@@ -77,6 +77,12 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Observabilidad / Healthcheck -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- Seguridad Argon2id (BouncyCastle para Argon2PasswordEncoder) -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
