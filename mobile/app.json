@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "FinanzasMX",
+    "slug": "finanzas-mx",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"],
+    "plugins": ["expo-sqlite", "expo-secure-store", "expo-local-authentication"]
+  }
+}
