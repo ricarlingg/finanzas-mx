@@ -79,4 +79,12 @@ public class CardController {
         List<PaymentResponse> payments = cardPaymentService.listPayments(user.getId(), cardId);
         return ResponseEntity.ok(payments);
     }
+
+    @GetMapping("/{id}/statement")
+    public ResponseEntity<java.util.Map<String, Object>> getStatement(
+        @AuthenticationPrincipal UserEntity user,
+        @PathVariable String id
+    ) {
+        return ResponseEntity.ok(creditCardService.getStatement(user.getId(), id));
+    }
 }

@@ -80,6 +80,9 @@ public class TransactionEntity {
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
 
+    @Column(name = "income_rule_id", length = 32)
+    private String incomeRuleId;
+
     @PrePersist
     @PreUpdate
     void touchUpdatedAt() {

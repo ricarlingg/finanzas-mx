@@ -101,4 +101,30 @@ public class CreditCardService {
             .orElseThrow(() -> new ResourceNotFoundException("Tarjeta de crédito no encontrada: " + cardId));
         return CreditCardResponse.fromEntity(card);
     }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> getStatement(String userId, String cardId) {
+        CreditCardEntity card = creditCardRepository.findByIdAndUserId(cardId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Tarjeta de crédito no encontrada: " + cardId));
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        int cutDay = Math.max(1, Math.min(31, card.getCutDay() != null ? card.getCutDay() : 15));
+        java.time.YearMonth currentYm = java.time.YearMonth.from(today);
+        java.time.LocalDate cutThisMonth = currentYm.atDay(Math.min(cutDay, currentYm.lengthOfMonth()));
+        java.time.LocalDate nextCutDate = today.isAfter(cutThisMonth)
+            ? currentYm.plusMonths(1).atDay(Math.min(cutDay, currentYm.plusMonths(1).lengthOfMonth()))
+            : cutThisMonth;
+        java.time.LocalDate paymentDueDate = nextCutDate.plusDays(20);
+
+        return java.util.Map.of(
+            "card_id", card.getId(),
+            "card_name", card.getName(),
+            "cut_day", cutDay,
+            "next_cut_date", nextCutDate,
+            "payment_due_date", paymentDueDate,
+            "current_balance", MoneyUtils.format(card.getCurrentBalance()),
+            "available_credit", MoneyUtils.format(card.getAvailableCredit()),
+            "credit_limit", MoneyUtils.format(card.getCreditLimit())
+        );
+    }
 }
