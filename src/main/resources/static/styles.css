@@ -319,6 +319,14 @@ html, body {
   min-width: 0;
   margin-left: var(--rail-width);
   width: calc(100% - var(--rail-width));
+  transition: margin-left 0.2s cubic-bezier(0.4, 0, 0.2, 1), width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (min-width: 1025px) {
+  .app-shell.sidebar-open .main-area {
+    margin-left: var(--sidebar-expanded-width);
+    width: calc(100% - var(--sidebar-expanded-width));
+  }
 }
 
 .topbar {

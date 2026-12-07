@@ -39,6 +39,8 @@ public class SecurityConfig {
                     "/index.html",
                     "/styles.css",
                     "/app.js",
+                    "/offline-db.js",
+                    "/sw.js",
                     "/favicon.ico",
                     "/api/v1/auth/login",
                     "/api/v1/auth/demo-login",
